@@ -1,0 +1,102 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+
+export type Tables<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+export type Product = Tables<"products">;
+export type Variant = Tables<"product_variants">;
+export type ProductImage = Tables<"product_images">;
+export type Collection = Tables<"collections">;
+export type ProductFull = Product & { product_images: ProductImage[]; product_variants: Variant[] };
+
+export const PRODUCT_SELECT = "*, product_images(*), product_variants(*)";
+
+export const money = (n: number | string | null | undefined) =>
+  `$${Number(n ?? 0).toFixed(2)} USD`;
+
+export const effectivePrice = (p: Pick<Product, "price" | "sale_price">) =>
+  Number(p.sale_price ?? p.price);
+
+export const sortedImages = (imgs: ProductImage[]) =>
+  [...imgs].sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.position - b.position);
+
+export const isSoldOut = (p: ProductFull) =>
+  p.sold_out || (p.product_variants.length > 0 && p.product_variants.every((v) => v.stock <= 0));
+
+export const slugify = (s: string) =>
+  s.toLowerCase().trim().replace(/['"“”‘’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item";
+
+export const PAYMENT_LABEL: Record<string, string> = { cashapp: "Cash App", zelle: "Zelle" };
+export const PAYMENT_STATUS: Record<string, string> = {
+  awaiting_payment: "Awaiting Payment",
+  payment_confirmed: "Payment Confirmed",
+  payment_rejected: "Payment Rejected",
+  refunded: "Refunded",
+};
+export const ORDER_STATUS: Record<string, string> = {
+  new: "New Order",
+  processing: "Processing",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
+export function useSettings() {
+  return useQuery({
+    queryKey: ["settings"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("site_settings").select("key,value");
+      if (error) throw error;
+      return Object.fromEntries((data ?? []).map((r) => [r.key, r.value])) as Record<string, string>;
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function usePublicProducts() {
+  return useQuery({
+    queryKey: ["public-products"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("products")
+        .select(PRODUCT_SELECT)
+        .eq("published", true)
+        .order("featured", { ascending: false })
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as ProductFull[];
+    },
+  });
+}
+
+export function usePublicCollections() {
+  return useQuery({
+    queryKey: ["public-collections"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("collections")
+        .select("*")
+        .eq("published", true)
+        .order("position");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
+
+export async function uploadMedia(file: File, folder = "general") {
+  const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
+  const path = `${folder}/${crypto.randomUUID()}.${ext}`;
+  const up = await supabase.storage.from("media").upload(path, file, { contentType: file.type });
+  if (up.error) throw up.error;
+  const signed = await supabase.storage.from("media").createSignedUrl(path, TEN_YEARS);
+  if (signed.error) throw signed.error;
+  const { data, error } = await supabase
+    .from("media_assets")
+    .insert({ name: file.name, path, url: signed.data.signedUrl, folder })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
