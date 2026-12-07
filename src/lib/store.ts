@@ -7,6 +7,9 @@ export type Product = Tables<"products">;
 export type Variant = Tables<"product_variants">;
 export type ProductImage = Tables<"product_images">;
 export type Collection = Tables<"collections">;
+export type Order = Tables<"orders">;
+export type OrderItem = Tables<"order_items">;
+export type Discount = Tables<"discounts">;
 export type ProductFull = Product & { product_images: ProductImage[]; product_variants: Variant[] };
 
 export const PRODUCT_SELECT = "*, product_images(*), product_variants(*)";
@@ -79,6 +82,34 @@ export function usePublicCollections() {
         .order("position");
       if (error) throw error;
       return data ?? [];
+    },
+  });
+}
+
+export function useProduct(slug: string) {
+  return useQuery({
+    queryKey: ["product", slug],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("products").select(PRODUCT_SELECT).eq("slug", slug).eq("published", true).maybeSingle();
+      if (error) throw error;
+      return (data as ProductFull | null) ?? null;
+    },
+  });
+}
+
+export function useCollectionProducts(collectionId: string) {
+  return useQuery({
+    queryKey: ["collection-products", collectionId],
+    enabled: Boolean(collectionId),
+    queryFn: async () => {
+      const links = await supabase.from("product_collections").select("product_id,position").eq("collection_id", collectionId).order("position");
+      if (links.error) throw links.error;
+      if (!links.data.length) return [] as ProductFull[];
+      const ids = links.data.map((link) => link.product_id);
+      const { data, error } = await supabase.from("products").select(PRODUCT_SELECT).in("id", ids).eq("published", true);
+      if (error) throw error;
+      const products = (data ?? []) as ProductFull[];
+      return ids.map((id) => products.find((product) => product.id === id)).filter((product): product is ProductFull => Boolean(product));
     },
   });
 }

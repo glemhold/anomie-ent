@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { addCartItem, updateCartItem } from "./cart-utils";
 
 export type CartItem = {
   variantId: string;
@@ -47,24 +48,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items, loaded]);
 
   const value = useMemo<CartCtx>(() => {
-    const clamp = (q: number, max: number) => Math.max(1, Math.min(q, max, 20));
     return {
       items,
       open,
       setOpen,
       count: items.reduce((s, i) => s + i.quantity, 0),
       subtotal: items.reduce((s, i) => s + i.price * i.quantity, 0),
-      add: (item) =>
-        setItems((prev) => {
-          const ex = prev.find((p) => p.variantId === item.variantId);
-          if (ex)
-            return prev.map((p) =>
-              p.variantId === item.variantId ? { ...p, quantity: clamp(p.quantity + item.quantity, item.maxStock) } : p,
-            );
-          return [...prev, { ...item, quantity: clamp(item.quantity, item.maxStock) }];
-        }),
-      update: (id, qty) =>
-        setItems((prev) => prev.map((p) => (p.variantId === id ? { ...p, quantity: clamp(qty, p.maxStock) } : p))),
+      add: (item) => setItems((prev) => addCartItem(prev, item)),
+      update: (id, qty) => setItems((prev) => updateCartItem(prev, id, qty)),
       remove: (id) => setItems((prev) => prev.filter((p) => p.variantId !== id)),
       clear: () => setItems([]),
     };
