@@ -1,0 +1,17 @@
+import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { pageHead } from "@/lib/seo";
+import { money, ORDER_STATUS } from "@/lib/store";
+
+export const Route = createFileRoute("/_authenticated/admin/customers")({ head: () => pageHead("Customers — ANOMIE Admin", "Review customer contact information and purchase history."), component: Customers });
+function Customers() {
+  const [search, setSearch] = useState(""); const [selected, setSelected] = useState("");
+  const { data } = useQuery({ queryKey: ["admin-customers"], queryFn: async () => { const [customers, orders] = await Promise.all([supabase.from("customers").select("*").order("created_at", { ascending: false }), supabase.from("orders").select("*").order("created_at", { ascending: false })]); if (customers.error) throw customers.error; if (orders.error) throw orders.error; return { customers: customers.data, orders: orders.data }; } });
+  const customer = data?.customers.find(c => c.id === selected); const orders = data?.orders.filter(o => o.customer_id === selected) ?? [];
+  return <div className="mx-auto max-w-6xl"><h1 className="text-2xl">Customers</h1><Input className="my-5 max-w-sm" placeholder="Search name, email or phone" value={search} onChange={e => setSearch(e.target.value)} /><div className="overflow-x-auto border bg-background"><table className="w-full min-w-[600px] text-left text-sm"><thead className="border-b text-xs text-muted-foreground"><tr><th className="p-3">Customer</th><th className="p-3">Contact</th><th className="p-3">Orders</th><th className="p-3">Total purchases</th></tr></thead><tbody>{data?.customers.filter(c => `${c.full_name} ${c.email} ${c.phone}`.toLowerCase().includes(search.toLowerCase())).map(c => { const orders = data.orders.filter(o => o.customer_id === c.id); return <tr key={c.id} className="border-b"><td className="p-3"><Button variant="link" className="h-auto p-0" onClick={() => setSelected(c.id)}>{c.full_name}</Button></td><td className="p-3"><a href={`mailto:${c.email}`} className="underline">{c.email}</a><p className="text-xs text-muted-foreground">{c.phone}</p></td><td className="p-3">{orders.length}</td><td className="p-3">{money(orders.filter(o => o.order_status !== "cancelled").reduce((sum, o) => sum + Number(o.total), 0))}</td></tr>; })}</tbody></table>{data && !data.customers.length ? <p className="p-10 text-center text-sm text-muted-foreground">No customers yet.</p> : null}</div><Dialog open={Boolean(customer)} onOpenChange={open => { if (!open) setSelected(""); }}><DialogContent className="max-h-[85vh] overflow-y-auto"><DialogHeader><DialogTitle>{customer?.full_name}</DialogTitle><DialogDescription>{customer?.email} · {customer?.phone}</DialogDescription></DialogHeader><h2 className="text-sm">Order history</h2><div className="space-y-3">{orders.map(o => <Link key={o.id} to="/admin/orders/$id" params={{ id: o.id }} className="block border p-3 text-sm"><div className="flex justify-between"><span>{o.order_number}</span><span>{money(o.total)}</span></div><p className="mt-1 text-xs text-muted-foreground">{ORDER_STATUS[o.order_status]} · {new Date(o.created_at).toLocaleDateString()}</p></Link>)}</div></DialogContent></Dialog></div>;
+}

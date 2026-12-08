@@ -49,7 +49,7 @@ export function useSettings() {
     queryFn: async () => {
       const { data, error } = await supabase.from("site_settings").select("key,value");
       if (error) throw error;
-      return Object.fromEntries((data ?? []).map((r) => [r.key, r.value])) as Record<string, string>;
+      return Object.fromEntries((data ?? []).map((r) => [r.key, r.value])) as Record<string, string> & Partial<Record<"announcement" | "promo" | "hero_image" | "home_heading" | "about" | "contact_email" | "contact_phone" | "instagram_url" | "instagram_handle" | "policies", string>>;
     },
     staleTime: 60_000,
   });

@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { pageHead } from "@/lib/seo";
 import { money, ORDER_STATUS, PAYMENT_LABEL, PAYMENT_STATUS, type Order } from "@/lib/store";
 
-export const Route = createFileRoute("/_authenticated/admin/orders")({ head: () => pageHead("Orders — ANOMIE Admin", "Search orders and manage payment and fulfillment statuses."), component: Orders });
+export const Route = createFileRoute("/_authenticated/admin/orders/")({ head: () => pageHead("Orders — ANOMIE Admin", "Search orders and manage payment and fulfillment statuses."), component: Orders });
 function Orders() {
   const [search, setSearch] = useState(""); const [status, setStatus] = useState("all"); const [payment, setPayment] = useState("all");
   const { data: orders = [], isLoading } = useQuery({ queryKey: ["admin-orders"], queryFn: async () => { const { data, error } = await supabase.from("orders").select("*").order("created_at", { ascending: false }); if (error) throw error; return data as Order[]; } });

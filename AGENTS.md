@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Store architecture
+- Keep customer pages under the pathless `_store` layout and administrator pages under `_authenticated/admin`; layouts render Outlet so detail pages remain reachable.
+- Use the existing database RPCs for transactional checkout, discount validation, and token-protected confirmations; they enforce prices, stock, and customer privacy server-side.
+- Use authenticated database clients and admin-only RLS for management operations; the browser role check controls presentation, never authorization.
+- Product and content images are selected from the centralized media library; uploaded design assets use hosted asset pointers rather than committed binaries.

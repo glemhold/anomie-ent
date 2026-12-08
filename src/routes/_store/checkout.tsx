@@ -18,7 +18,7 @@ function Checkout() {
   const [form, setForm] = useState<CheckoutInput>(emptyCheckout);
   const [discountCode, setDiscountCode] = useState("");
   const [discount, setDiscount] = useState(0);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Partial<Record<keyof CheckoutInput, string>>>({});
   const [submitting, setSubmitting] = useState(false);
   const [discountLoading, setDiscountLoading] = useState(false);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
