@@ -2,6 +2,7 @@ import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { Instagram, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { useSettings } from "@/lib/store";
+import { Button } from "@/components/ui/button";
 import { CartSheet } from "@/components/store/cart-sheet";
 
 export const Route = createFileRoute("/_store")({ component: StoreLayout });
@@ -22,9 +23,9 @@ function StoreLayout() {
           </nav>
           <Link to="/" aria-label="ANOMIE home" className="whitespace-nowrap font-[family-name:var(--font-display)] text-3xl leading-none sm:text-4xl">@anomie_ent</Link>
           <div className="flex justify-end">
-            <button type="button" className="flex items-center gap-1.5 text-sm" onClick={() => setOpen(true)} aria-label={`Open bag with ${count} items`}>
+            <Button type="button" variant="ghost" className="h-8 gap-1.5 px-0 text-sm" onClick={() => setOpen(true)} aria-label={`Open bag with ${count} items`}>
               <ShoppingBag className="h-5 w-5" /><span>{count}</span>
-            </button>
+            </Button>
           </div>
         </div>
         <nav className="flex justify-center gap-5 border-t px-4 py-2 text-[11px] uppercase tracking-wider sm:hidden">

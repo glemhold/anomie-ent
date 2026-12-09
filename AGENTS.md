@@ -34,3 +34,5 @@ use the editor.
 - Use the existing database RPCs for transactional checkout, discount validation, and token-protected confirmations; they enforce prices, stock, and customer privacy server-side.
 - Use authenticated database clients and admin-only RLS for management operations; the browser role check controls presentation, never authorization.
 - Product and content images are selected from the centralized media library; uploaded design assets use hosted asset pointers rather than committed binaries.
+
+- Assign the owner role only through the email-confirmation lifecycle trigger; verified identity is required so unrelated signups cannot gain store access.

@@ -22,7 +22,7 @@ function AdminLayout() {
     <div className="min-h-screen bg-muted/40">
       <header className="sticky top-0 z-30 border-b bg-background">
         <div className="flex items-center justify-between gap-3 px-4 py-3"><Link to="/admin" className="font-[family-name:var(--font-display)] text-3xl">@anomie_ent</Link><div className="flex gap-1"><Button asChild variant="ghost" size="sm"><Link to="/"><Store />Store</Link></Button><Button variant="ghost" size="sm" onClick={signOut}><LogOut />Sign out</Button></div></div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-2">{nav.map(([to, label]) => <Link key={to} to={to} end={to === "/admin"} className="whitespace-nowrap px-3 py-2 text-xs" activeProps={{ className: "bg-primary text-primary-foreground" }}>{label}</Link>)}</nav>
+        <nav className="flex gap-1 overflow-x-auto px-3 pb-2">{nav.map(([to, label]) => <Link key={to} to={to} activeOptions={{ exact: to === "/admin" }} className="whitespace-nowrap px-3 py-2 text-xs" activeProps={{ className: "bg-primary text-primary-foreground" }}>{label}</Link>)}</nav>
       </header>
       <main className="p-4 sm:p-6"><Outlet /></main>
     </div>

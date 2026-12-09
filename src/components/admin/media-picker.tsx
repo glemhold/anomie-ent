@@ -48,10 +48,10 @@ export function MediaPicker({ onSelect, label = "Choose image" }: { onSelect: (u
         </div>
         <div className="grid max-h-[55vh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-4">
           {filtered.map((item) => (
-            <button key={item.id} type="button" className="border p-2 text-left hover:bg-accent" onClick={() => { onSelect(item.url); setOpen(false); }}>
+            <Button key={item.id} type="button" variant="outline" className="h-auto flex-col items-stretch whitespace-normal p-2 text-left" onClick={() => { onSelect(item.url); setOpen(false); }}>
               <img src={item.url} alt={item.name} className="aspect-square w-full object-contain" />
               <span className="mt-2 block truncate text-xs">{item.name}</span>
-            </button>
+            </Button>
           ))}
         </div>
         {!filtered.length ? <p className="text-sm text-muted-foreground">No matching images.</p> : null}
