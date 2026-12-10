@@ -39,6 +39,7 @@ function StoreLayout() {
           <Link to="/about" className="hover:underline">About</Link>
           <Link to="/contact" className="hover:underline">Contact</Link>
           <Link to="/policies" className="hover:underline">Policies</Link>
+          <Link to="/admin" className="hover:underline">Owner panel</Link>
         </nav>
         {settings?.instagram_url ? (
           <a href={settings.instagram_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 underline"><Instagram className="h-4 w-4" />@{settings.instagram_handle}</a>

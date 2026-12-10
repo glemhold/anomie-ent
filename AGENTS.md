@@ -36,3 +36,7 @@ use the editor.
 - Product and content images are selected from the centralized media library; uploaded design assets use hosted asset pointers rather than committed binaries.
 
 - Assign the owner role only through the email-confirmation lifecycle trigger; verified identity is required so unrelated signups cannot gain store access.
+
+- Render the customer homepage and unsaved store-editor preview through the shared Homepage presentation so design changes match the storefront.
+- Store homepage design controls in site_settings; never persist unsaved editor drafts to browser storage.
+- Administrator access requires the verified owner role and an OAuth-authenticated session; Lovable is the only enabled sign-in provider.

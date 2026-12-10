@@ -22,6 +22,13 @@
       "when": 1796859384546,
       "tag": "0002_secure_verified_store_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796942780915,
+      "tag": "0003_verify_store_owner_access",
+      "breakpoints": true
     }
   ]
 }

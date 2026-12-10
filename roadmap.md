@@ -8,3 +8,7 @@
 - [ ] Verify real checkout and signed-in admin changes — waiting for the owner to sign in/confirm the email and add real products; no test products or orders were added to the live store.
 
 - [x] Restrict administrator assignment to the verified owner email supplied by the user.
+
+- [ ] Add a visible owner-panel entrance and Lovable-only sign-in.
+- [ ] Create a Shopify-like store editor with live unsaved previews and saved homepage design controls.
+- [ ] Check owner protection, editing controls and mobile layout; real owner sign-in depends on the user.
