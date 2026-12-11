@@ -13,3 +13,8 @@
 - [x] Create a Shopify-like store editor with live unsaved previews and saved homepage design controls.
 - [x] Check signed-out owner protection and isolated editor interactions on desktop/mobile; real owner sign-in still waits on the user.
 - [x] Verify banner replacement, saved reload, reset/discard, messages, four-column desktop/two-column phone alignment, product description/mockup controls, and failed-save/navigation safeguards with isolated responses; no live sample records created.
+
+- [ ] Hide the owner entrance from everyone except the verified Lovable owner.
+- [ ] Add clickable clothing sizes and private live product/mockup previews.
+- [ ] Add payment instructions and banner payment text controls, plus website video/music uploads.
+- [ ] Keep saved edits fresh across storefront views and verify editor/store flows.
