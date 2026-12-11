@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
+import { createFileRoute, Link, useBlocker } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Monitor, Smartphone, Check, Image, LayoutGrid, Type, Settings } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Field } from '@/components/admin/field';
@@ -25,9 +26,11 @@ function Content() {
   const [saving, setSaving] = useState(false);
   const [section, setSection] = useState<'banner' | 'products' | 'text' | 'settings'>('banner');
   const [mobile, setMobile] = useState(false);
-  useEffect(() => { if (settings) { setForm(settings); setBaseline(settings); } }, [settings]);
   const dirty = JSON.stringify(form) !== JSON.stringify(baseline);
-  useEffect(() => { if (!dirty) return; const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); }; window.addEventListener('beforeunload', warn); return () => window.removeEventListener('beforeunload', warn); }, [dirty]);
+  const draftDirty = useRef(false);
+  draftDirty.current = dirty;
+  useEffect(() => { if (settings && !draftDirty.current) { setForm(settings); setBaseline(settings); } }, [settings]);
+  const blocker = useBlocker({ shouldBlockFn: () => dirty, enableBeforeUnload: dirty, withResolver: true });
   const design = storeDesign(form);
   const update = (key: string, value: string) => setForm(current => ({ ...current, [key]: value }));
   async function save(event: React.FormEvent) {
@@ -38,7 +41,7 @@ function Content() {
       const result = await supabase.from('site_settings').upsert(Object.entries(form).map(([key, value]) => ({ key, value, updated_at: new Date().toISOString() })));
       if (result.error) throw result.error;
       setBaseline(form); await client.invalidateQueries({ queryKey: ['settings'] }); toast.success('Store design saved');
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not save store design'); }
+    } catch (error) { toast.error(error instanceof Error ? error.message : typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string' ? error.message : 'Could not save store design'); }
     finally { setSaving(false); }
   }
   return <form onSubmit={save} className="mx-auto max-w-[1600px]">
@@ -52,7 +55,8 @@ function Content() {
           {section === 'settings' && <><h3 className="text-sm">Pages & contact details</h3>{fields.map(([key, label]) => <Field key={key} label={label}>{key === 'about' || key === 'policies' ? <Textarea rows={5} value={form[key] ?? ''} onChange={e => update(key, e.target.value)} /> : <Input value={form[key] ?? ''} onChange={e => update(key, e.target.value)} />}</Field>)}</>}
         </div>
       </aside>
-      <section className="min-w-0 border bg-muted/40"><div className="flex items-center justify-between gap-2 border-b bg-background p-3"><p className="text-xs">Homepage preview <span className="text-muted-foreground">· not saved yet</span></p><div className="flex gap-1"><Button type="button" size="icon" variant={mobile ? 'ghost' : 'secondary'} aria-label="Desktop preview" aria-pressed={!mobile} onClick={() => setMobile(false)}><Monitor /></Button><Button type="button" size="icon" variant={mobile ? 'secondary' : 'ghost'} aria-label="Phone preview" aria-pressed={mobile} onClick={() => setMobile(true)}><Smartphone /></Button></div></div><div className="max-h-[1100px] overflow-auto p-3 sm:p-5"><div className="mx-auto bg-background shadow-sm" style={{ maxWidth: mobile ? 390 : undefined }} data-testid="store-preview">{form['announcement'] && <div className="bg-primary p-2 text-center text-[10px] text-primary-foreground">{form['announcement']}</div>}<div className="border-b p-5 text-center font-[family-name:var(--font-display)] text-3xl">@anomie_ent</div><Homepage settings={form} products={products ?? []} editing onSelect={setSection} /><div className="border-t p-6 text-center text-xs text-muted-foreground">© ANOMIE</div></div></div></section>
+      <section className="min-w-0 border bg-muted/40"><div className="flex items-center justify-between gap-2 border-b bg-background p-3"><p className="text-xs">Homepage preview <span className="text-muted-foreground">· {dirty ? 'unsaved preview' : 'saved design'}</span></p><div className="flex gap-1"><Button type="button" size="icon" variant={mobile ? 'ghost' : 'secondary'} aria-label="Desktop preview" aria-pressed={!mobile} onClick={() => setMobile(false)}><Monitor /></Button><Button type="button" size="icon" variant={mobile ? 'secondary' : 'ghost'} aria-label="Phone preview" aria-pressed={mobile} onClick={() => setMobile(true)}><Smartphone /></Button></div></div><div className="max-h-[1100px] overflow-auto p-3 sm:p-5"><div className="mx-auto bg-background shadow-sm" style={{ maxWidth: mobile ? 390 : undefined }} data-testid="store-preview">{form['announcement'] && <div className="bg-primary p-2 text-center text-[10px] text-primary-foreground">{form['announcement']}</div>}<div className="border-b p-5 text-center font-[family-name:var(--font-display)] text-3xl">@anomie_ent</div><Homepage settings={form} products={products ?? []} editing onSelect={setSection} /><div className="border-t p-6 text-center text-xs text-muted-foreground">© ANOMIE</div></div></div></section>
     </div>
+    <Dialog open={blocker.status === 'blocked'} onOpenChange={open => { if (!open && blocker.status === 'blocked') blocker.reset(); }}><DialogContent><DialogHeader><DialogTitle>Leave without saving?</DialogTitle><DialogDescription>Your design changes have not been saved. Stay to save them or discard them and leave.</DialogDescription></DialogHeader><div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => { if (blocker.status === 'blocked') blocker.reset(); }}>Keep editing</Button><Button type="button" onClick={() => { if (blocker.status === 'blocked') blocker.proceed(); }}>Discard and leave</Button></div></DialogContent></Dialog>
   </form>;
 }

@@ -159,3 +159,9 @@
     color: var(--color-foreground);
   }
 }
+
+/* Match storefront breakpoints to the preview width, not the editor window. */
+.anomie-home { container-type: inline-size; }
+@container (min-width: 640px) {
+  .anomie-product-grid { grid-template-columns: repeat(var(--catalog-columns, 3), minmax(0, 1fr)); }
+}

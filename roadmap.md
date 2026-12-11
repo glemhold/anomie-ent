@@ -9,6 +9,7 @@
 
 - [x] Restrict administrator assignment to the verified owner email supplied by the user.
 
-- [ ] Add a visible owner-panel entrance and Lovable-only sign-in.
-- [ ] Create a Shopify-like store editor with live unsaved previews and saved homepage design controls.
-- [ ] Check owner protection, editing controls and mobile layout; real owner sign-in depends on the user.
+- [x] Add a visible owner-panel entrance and Lovable-only sign-in.
+- [x] Create a Shopify-like store editor with live unsaved previews and saved homepage design controls.
+- [x] Check signed-out owner protection and isolated editor interactions on desktop/mobile; real owner sign-in still waits on the user.
+- [x] Verify banner replacement, saved reload, reset/discard, messages, four-column desktop/two-column phone alignment, product description/mockup controls, and failed-save/navigation safeguards with isolated responses; no live sample records created.

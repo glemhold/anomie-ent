@@ -40,3 +40,6 @@ use the editor.
 - Render the customer homepage and unsaved store-editor preview through the shared Homepage presentation so design changes match the storefront.
 - Store homepage design controls in site_settings; never persist unsaved editor drafts to browser storage.
 - Administrator access requires the verified owner role and an OAuth-authenticated session; Lovable is the only enabled sign-in provider.
+
+- Use container-width breakpoints for homepage grids so phone previews match the real phone storefront.
+- Keep unsaved store-design changes through background refreshes and confirm navigation away before discarding.
