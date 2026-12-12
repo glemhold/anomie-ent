@@ -15,6 +15,7 @@ export const PAYMENT_METHODS = [
   { value: "cashapp", label: "Cash App" },
   { value: "zelle", label: "Zelle" },
 ] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number]["value"];
 
 export function storefrontFont(settings: Record<string, string> = {}) {
   return (
@@ -22,13 +23,18 @@ export function storefrontFont(settings: Record<string, string> = {}) {
   );
 }
 
-export function enabledPaymentMethods(settings: Record<string, string> = {}) {
+export function enabledPaymentMethods(settings: Record<string, string> = {}): PaymentMethod[] {
   const saved = settings["payment_methods"];
   if (saved === undefined) return PAYMENT_METHODS.map((method) => method.value);
-  const selected = saved
-    .split(",")
-    .filter((value) => PAYMENT_METHODS.some((method) => method.value === value));
-  return selected.length ? selected : PAYMENT_METHODS.map((method) => method.value);
+  const supportedMethods: readonly string[] = PAYMENT_METHODS.map((method) => method.value);
+  return [
+    ...new Set(
+      saved
+        .split(",")
+        .map((value) => value.trim())
+        .filter((value): value is PaymentMethod => supportedMethods.includes(value)),
+    ),
+  ];
 }
 
 export function storeDesign(settings: Record<string, string> = {}) {
