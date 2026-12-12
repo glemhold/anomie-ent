@@ -1,5 +1,6 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Instagram, Menu, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { useSettings } from "@/lib/store";
@@ -13,28 +14,59 @@ import { StoreAudioPlayer } from "@/components/store/store-media";
 export const Route = createFileRoute("/_store")({ component: StoreLayout });
 
 function StoreLayout() {
+  const queryClient = useQueryClient();
   const { data: settings } = useSettings();
   const { count, setOpen } = useCart();
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+      void queryClient.invalidateQueries({ queryKey: ["is-admin"] });
+    });
+
+    return () => subscription.unsubscribe();
+  }, [queryClient]);
+
   const { data: isAdmin } = useQuery({
     queryKey: ["is-admin"],
     queryFn: async () => {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+
+      if (userError) throw userError;
+      if (!user) return false;
+
       const { data, error } = await supabase.rpc("is_admin");
+
       if (error) throw error;
       return Boolean(data);
     },
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
   });
+
   const font = storefrontFont(settings ?? {});
+
   return (
     <div className="storefront flex min-h-screen flex-col" style={{ fontFamily: font.family }}>
       {settings?.announcement ? (
         <div className="bg-primary px-3 py-2 text-center text-[11px] tracking-wide text-primary-foreground">{settings.announcement}</div>
       ) : null}
+
       <header className="border-b">
         <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto_1fr] items-center px-4 py-3">
           <Sheet>
-            <SheetTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label="Open navigation menu"><Menu /></Button></SheetTrigger>
+            <SheetTrigger asChild>
+              <Button type="button" variant="ghost" size="icon" aria-label="Open navigation menu">
+                <Menu />
+              </Button>
+            </SheetTrigger>
+
             <SheetContent side="left" className="w-[min(85vw,22rem)]">
-              <SheetHeader className="mb-6 text-left"><SheetTitle>ANOMIE</SheetTitle><SheetDescription>Explore the store</SheetDescription></SheetHeader>
+              <SheetHeader className="mb-6 text-left">
+                <SheetTitle>ANOMIE</SheetTitle>
+                <SheetDescription>Explore the store</SheetDescription>
+              </SheetHeader>
+
               <nav aria-label="Main navigation" className="flex flex-col">
                 {([
                   ["/shop", "Shop"],
@@ -42,21 +74,50 @@ function StoreLayout() {
                   ["/about", "About"],
                   ["/policies", "Policies"],
                   ["/contact", "Contact"],
-                ] as const).map(([to, label]) => <SheetClose asChild key={to}><Link to={to} className="border-b py-3 text-sm hover:underline">{label}</Link></SheetClose>)}
-                {isAdmin && <SheetClose asChild><Link to="/admin" className="border-b py-3 text-sm hover:underline">Owner panel</Link></SheetClose>}
+                ] as const).map(([to, label]) => (
+                  <SheetClose asChild key={to}>
+                    <Link to={to} className="border-b py-3 text-sm hover:underline">
+                      {label}
+                    </Link>
+                  </SheetClose>
+                ))}
+
+                {isAdmin && (
+                  <SheetClose asChild>
+                    <Link to="/admin" className="border-b py-3 text-sm hover:underline">
+                      Owner panel
+                    </Link>
+                  </SheetClose>
+                )}
               </nav>
             </SheetContent>
           </Sheet>
-          <Link to="/" aria-label="ANOMIE home" className="whitespace-nowrap text-center text-3xl leading-none sm:text-4xl">@anomie_ent</Link>
+
+          <Link to="/" aria-label="ANOMIE home" className="whitespace-nowrap text-center text-3xl leading-none sm:text-4xl">
+            @anomie_ent
+          </Link>
+
           <div className="flex justify-end">
-            <Button type="button" variant="ghost" className="h-8 gap-1.5 px-0 text-sm" onClick={() => setOpen(true)} aria-label={`Open bag with ${count} items`}>
-              <ShoppingBag className="h-5 w-5" /><span>{count}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-8 gap-1.5 px-0 text-sm"
+              onClick={() => setOpen(true)}
+              aria-label={`Open bag with ${count} items`}
+            >
+              <ShoppingBag className="h-5 w-5" />
+              <span>{count}</span>
             </Button>
           </div>
         </div>
       </header>
-      <main className="flex-1"><Outlet /></main>
+
+      <main className="flex-1">
+        <Outlet />
+      </main>
+
       <StoreAudioPlayer url={settings?.["audio_url"]} />
+
       <footer className="border-t px-4 py-10 text-center text-xs">
         <nav className="mb-6 flex flex-wrap justify-center gap-x-5 gap-y-2">
           <Link to="/shop" className="hover:underline">Shop</Link>
@@ -65,11 +126,22 @@ function StoreLayout() {
           <Link to="/policies" className="hover:underline">Policies</Link>
           {isAdmin && <Link to="/admin" className="hover:underline">Owner panel</Link>}
         </nav>
+
         {settings?.instagram_url ? (
-          <a href={settings.instagram_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 underline"><Instagram className="h-4 w-4" />@{settings.instagram_handle}</a>
+          <a
+            href={settings.instagram_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 underline"
+          >
+            <Instagram className="h-4 w-4" />
+            @{settings.instagram_handle}
+          </a>
         ) : null}
+
         <p className="mt-4 text-muted-foreground">© ANOMIE</p>
       </footer>
+
       <CartSheet />
     </div>
   );
