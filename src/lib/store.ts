@@ -23,6 +23,16 @@ export const effectivePrice = (p: Pick<Product, "price" | "sale_price">) =>
 export const sortedImages = (imgs: ProductImage[]) =>
   [...imgs].sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.position - b.position);
 
+export function mediaKind(path: string, folder?: string): "image" | "video" | "audio" | "other" {
+  const extension = path.split(".").pop()?.toLowerCase() ?? "";
+  if (folder === "store-audio") return "audio";
+  if (folder === "store-video") return "video";
+  if (["jpg", "jpeg", "png", "gif", "webp", "avif", "svg"].includes(extension)) return "image";
+  if (["mp4", "webm", "ogv", "mov"].includes(extension)) return "video";
+  if (["mp3", "wav", "oga", "ogg", "m4a", "aac", "webm"].includes(extension)) return "audio";
+  return "other";
+}
+
 export const isSoldOut = (p: ProductFull) =>
   p.sold_out || (p.product_variants.length > 0 && p.product_variants.every((v) => v.stock <= 0));
 
@@ -51,7 +61,8 @@ export function useSettings() {
       if (error) throw error;
       return Object.fromEntries((data ?? []).map((r) => [r.key, r.value])) as Record<string, string> & Partial<Record<"announcement" | "promo" | "hero_image" | "home_heading" | "about" | "contact_email" | "contact_phone" | "instagram_url" | "instagram_handle" | "policies", string>>;
     },
-    staleTime: 60_000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
 }
 

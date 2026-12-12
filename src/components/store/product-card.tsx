@@ -7,12 +7,12 @@ export function ProductCard({ product }: { product: ProductFull }) {
   return (
     <div className="group min-w-0">
       <Link to="/product/$slug" params={{ slug: product.slug }} className="block">
-        <div className="relative aspect-square overflow-hidden bg-muted">
+        <div className="relative aspect-square overflow-hidden bg-white">
           {image ? (
             <img
               src={image.url}
               alt={product.name}
-              className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
             />
           ) : (
             <div className="flex h-full items-center justify-center text-xs text-muted-foreground">No image</div>
