@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { uploadMedia } from "@/lib/store";
+import { mediaKind, uploadMedia } from "@/lib/store";
 import { toast } from "sonner";
 
 export function MediaPicker({ onSelect, label = "Choose image" }: { onSelect: (url: string) => void; label?: string }) {
@@ -21,7 +21,7 @@ export function MediaPicker({ onSelect, label = "Choose image" }: { onSelect: (u
     },
     enabled: open,
   });
-  const filtered = media.filter((item) => `${item.name} ${item.folder}`.toLowerCase().includes(search.toLowerCase()));
+  const filtered = media.filter((item) => mediaKind(item.path, item.folder) === "image" && `${item.name} ${item.folder}`.toLowerCase().includes(search.toLowerCase()));
 
   async function upload(file: File | undefined) {
     if (!file) return;
@@ -49,7 +49,7 @@ export function MediaPicker({ onSelect, label = "Choose image" }: { onSelect: (u
         <div className="grid max-h-[55vh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-4">
           {filtered.map((item) => (
             <Button key={item.id} type="button" variant="outline" aria-label={item.name} className="h-auto flex-col items-stretch whitespace-normal p-2 text-left" onClick={() => { onSelect(item.url); setOpen(false); }}>
-              <img src={item.url} alt="" loading="lazy" className="aspect-square w-full object-contain" />
+              <img src={item.url} alt="" loading="lazy" className="aspect-square w-full object-cover" />
               <span className="mt-2 block truncate text-xs">{item.name}</span>
             </Button>
           ))}

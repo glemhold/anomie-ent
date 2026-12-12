@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pageHead } from "@/lib/seo";
 import { useSettings } from "@/lib/store";
+import { AboutContent } from "@/components/store/info-content";
+import { StoreVideo } from "@/components/store/store-media";
 
 export const Route = createFileRoute("/_store/about")({ head: () => pageHead("About — ANOMIE", "Learn about ANOMIE, an independent streetwear brand."), component: About });
-function About() { const { data: settings } = useSettings(); return <article className="mx-auto max-w-2xl px-4 py-12"><h1 className="text-2xl">About ANOMIE</h1><p className="mt-6 whitespace-pre-wrap text-sm leading-7">{settings?.about ?? "ANOMIE is an independent streetwear brand."}</p></article>; }
+function About() {
+  const { data: settings = {} } = useSettings();
+  return <><AboutContent settings={settings} /><StoreVideo url={settings["video_url"]} placement={settings["video_placement"]} activePlacement="about" /></>;
+}

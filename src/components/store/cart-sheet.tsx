@@ -27,7 +27,7 @@ export function CartSheet() {
               {cart.items.map((item) => (
                 <div key={item.variantId} className="flex gap-3 border-b pb-5">
                   <div className="h-24 w-20 shrink-0 bg-muted">
-                    {item.image ? <img src={item.image} alt="" className="h-full w-full object-contain" /> : null}
+                    {item.image ? <img src={item.image} alt="" className="h-full w-full object-cover" /> : null}
                   </div>
                   <div className="min-w-0 flex-1 text-sm">
                     <p>{item.name}</p>
