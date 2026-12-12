@@ -1,55 +1,27 @@
+
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
-import { useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Instagram, Menu, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { useSettings } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { CartSheet } from "@/components/store/cart-sheet";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { supabase } from "@/integrations/supabase/client";
 import { storefrontFont } from "@/lib/store-design";
 import { StoreAudioPlayer } from "@/components/store/store-media";
 
 export const Route = createFileRoute("/_store")({ component: StoreLayout });
 
 function StoreLayout() {
-  const queryClient = useQueryClient();
   const { data: settings } = useSettings();
   const { count, setOpen } = useCart();
-
-  useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      void queryClient.invalidateQueries({ queryKey: ["is-admin"] });
-    });
-
-    return () => subscription.unsubscribe();
-  }, [queryClient]);
-
-  const { data: isAdmin } = useQuery({
-    queryKey: ["is-admin"],
-    queryFn: async () => {
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
-
-      if (userError) throw userError;
-      if (!user) return false;
-
-      const { data, error } = await supabase.rpc("is_admin");
-
-      if (error) throw error;
-      return Boolean(data);
-    },
-    staleTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: true,
-  });
-
   const font = storefrontFont(settings ?? {});
 
   return (
     <div className="storefront flex min-h-screen flex-col" style={{ fontFamily: font.family }}>
       {settings?.announcement ? (
-        <div className="bg-primary px-3 py-2 text-center text-[11px] tracking-wide text-primary-foreground">{settings.announcement}</div>
+        <div className="bg-primary px-3 py-2 text-center text-[11px] tracking-wide text-primary-foreground">
+          {settings.announcement}
+        </div>
       ) : null}
 
       <header className="border-b">
@@ -82,13 +54,11 @@ function StoreLayout() {
                   </SheetClose>
                 ))}
 
-                {isAdmin && (
-                  <SheetClose asChild>
-                    <Link to="/admin" className="border-b py-3 text-sm hover:underline">
-                      Owner panel
-                    </Link>
-                  </SheetClose>
-                )}
+                <SheetClose asChild>
+                  <Link to="/admin" className="border-b py-3 text-sm hover:underline">
+                    Owner panel
+                  </Link>
+                </SheetClose>
               </nav>
             </SheetContent>
           </Sheet>
@@ -124,7 +94,7 @@ function StoreLayout() {
           <Link to="/about" className="hover:underline">About</Link>
           <Link to="/contact" className="hover:underline">Contact</Link>
           <Link to="/policies" className="hover:underline">Policies</Link>
-          {isAdmin && <Link to="/admin" className="hover:underline">Owner panel</Link>}
+          <Link to="/admin" className="hover:underline">Owner panel</Link>
         </nav>
 
         {settings?.instagram_url ? (
