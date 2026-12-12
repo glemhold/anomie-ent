@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { settingsFromRows } from "@/lib/store-settings";
 
 export type Tables<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 export type Product = Tables<"products">;
@@ -59,7 +60,22 @@ export function useSettings() {
     queryFn: async () => {
       const { data, error } = await supabase.from("site_settings").select("key,value");
       if (error) throw error;
-      return Object.fromEntries((data ?? []).map((r) => [r.key, r.value])) as Record<string, string> & Partial<Record<"announcement" | "promo" | "hero_image" | "home_heading" | "about" | "contact_email" | "contact_phone" | "instagram_url" | "instagram_handle" | "policies", string>>;
+      return settingsFromRows(data ?? []) as Record<string, string> &
+        Partial<
+          Record<
+            | "announcement"
+            | "promo"
+            | "hero_image"
+            | "home_heading"
+            | "about"
+            | "contact_email"
+            | "contact_phone"
+            | "instagram_url"
+            | "instagram_handle"
+            | "policies",
+            string
+          >
+        >;
     },
     staleTime: 0,
     refetchOnWindowFocus: true,
