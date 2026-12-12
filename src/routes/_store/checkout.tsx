@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_store/checkout")({ head: () => pageHead(
 function Checkout() {
   const cart = useCart();
   const navigate = useNavigate();
-  const { data: settings } = useSettings();
+  const { data: settings, isLoading: settingsLoading, error: settingsError } = useSettings();
   const paymentMethods = enabledPaymentMethods(settings ?? {});
   const [form, setForm] = useState<CheckoutInput>(emptyCheckout);
   const [discountCode, setDiscountCode] = useState("");
@@ -27,8 +27,9 @@ function Checkout() {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const set = (key: keyof CheckoutInput, value: string) => setForm((current) => ({ ...current, [key]: value }));
   useEffect(() => {
-    if (!paymentMethods.includes(form.payment_method)) {
-      setForm((current) => ({ ...current, payment_method: paymentMethods[0] as CheckoutInput["payment_method"] }));
+    const [firstPaymentMethod] = paymentMethods;
+    if (firstPaymentMethod && !paymentMethods.includes(form.payment_method)) {
+      setForm((current) => ({ ...current, payment_method: firstPaymentMethod }));
     }
   }, [form.payment_method, paymentMethods]);
   const applyDiscount = async () => {
@@ -42,6 +43,14 @@ function Checkout() {
   };
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (settingsLoading || settingsError) {
+      toast.error("Checkout settings could not be verified. Please refresh and try again.");
+      return;
+    }
+    if (!paymentMethods.length || !paymentMethods.includes(form.payment_method)) {
+      toast.error("No valid payment method is currently available. Please contact the store.");
+      return;
+    }
     const parsed = checkoutSchema.safeParse(form);
     if (!parsed.success) {
       setErrors(Object.fromEntries(parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message])));
@@ -72,14 +81,14 @@ function Checkout() {
           <Field label="Shipping address"><Input value={form.address1} onChange={(e) => set("address1", e.target.value)} autoComplete="street-address" />{errors.address1 ? <span className="text-xs text-destructive">{errors.address1}</span> : null}</Field>
           <Field label="Apartment, suite, etc. (optional)"><Input value={form.address2} onChange={(e) => set("address2", e.target.value)} /></Field>
           <div className="grid gap-4 sm:grid-cols-3"><Field label="City"><Input value={form.city} onChange={(e) => set("city", e.target.value)} autoComplete="address-level2" />{errors.city ? <span className="text-xs text-destructive">{errors.city}</span> : null}</Field><Field label="State"><Input value={form.state} onChange={(e) => set("state", e.target.value)} autoComplete="address-level1" />{errors.state ? <span className="text-xs text-destructive">{errors.state}</span> : null}</Field><Field label="ZIP code"><Input value={form.zip} onChange={(e) => set("zip", e.target.value)} autoComplete="postal-code" />{errors.zip ? <span className="text-xs text-destructive">{errors.zip}</span> : null}</Field></div>
-          <fieldset className="pt-4"><legend className="mb-3 text-lg">Payment method</legend><div className="grid grid-cols-2 gap-3">{PAYMENT_METHODS.filter((method) => paymentMethods.includes(method.value)).map((method) => <label key={method.value} className={`cursor-pointer border p-4 text-center text-sm ${form.payment_method === method.value ? "border-foreground bg-secondary" : ""}`}><input type="radio" name="payment" value={method.value} checked={form.payment_method === method.value} onChange={() => set("payment_method", method.value)} className="sr-only" />{method.label}</label>)}</div><p className="mt-3 text-xs leading-5 text-muted-foreground">No payment is taken on this website. After ordering, contact ANOMIE on Instagram to arrange payment and shipping.</p></fieldset>
+          <fieldset className="pt-4"><legend className="mb-3 text-lg">Payment method</legend>{settingsError ? <p role="alert" className="text-sm text-destructive">Payment options could not be loaded. Refresh before placing your order.</p> : settingsLoading ? <p role="status" className="text-sm text-muted-foreground">Loading available payment options…</p> : paymentMethods.length ? <div className="grid grid-cols-2 gap-3">{PAYMENT_METHODS.filter((method) => paymentMethods.includes(method.value)).map((method) => <label key={method.value} className={`cursor-pointer border p-4 text-center text-sm ${form.payment_method === method.value ? "border-foreground bg-secondary" : ""}`}><input type="radio" name="payment" value={method.value} checked={form.payment_method === method.value} onChange={() => set("payment_method", method.value)} className="sr-only" />{method.label}</label>)}</div> : <p role="alert" className="text-sm text-destructive">No valid payment options are configured. Please contact the store.</p>}<p className="mt-3 text-xs leading-5 text-muted-foreground">No payment is taken on this website. After ordering, contact ANOMIE on Instagram to arrange payment and shipping.</p></fieldset>
         </div>
         <aside className="h-fit border p-5">
           <h2 className="mb-4 text-lg">Order summary</h2>
           <div className="space-y-4">{cart.items.map((item) => <div key={item.variantId} className="flex gap-3 text-sm"><div className="h-16 w-14 shrink-0 bg-white">{item.image ? <img src={item.image} alt="" className="h-full w-full object-cover" /> : null}</div><div className="min-w-0 flex-1"><p>{item.name}</p><p className="text-xs text-muted-foreground">{[item.size, item.color].filter(Boolean).join(" / ")} · Qty {item.quantity}</p></div><span>{money(item.price * item.quantity)}</span></div>)}</div>
           <div className="my-5 flex gap-2 border-t pt-5"><Input placeholder="Discount code" value={discountCode} onChange={(e) => { setDiscountCode(e.target.value.toUpperCase()); setDiscount(0); }} /><Button type="button" variant="outline" onClick={applyDiscount} disabled={discountLoading || !discountCode.trim()}>{discountLoading ? "Checking…" : "Apply"}</Button></div>
           <div className="space-y-2 border-t pt-4 text-sm"><div className="flex justify-between"><span>Subtotal</span><span>{money(cart.subtotal)}</span></div>{discount > 0 ? <div className="flex justify-between"><span>Discount</span><span>−{money(discount)}</span></div> : null}<div className="flex justify-between border-t pt-3 text-base"><span>Total</span><span>{money(total)}</span></div></div>
-          <Button type="submit" className="mt-5 w-full" disabled={submitting}>{submitting ? "Placing order…" : "Place order"}</Button>
+          <Button type="submit" className="mt-5 w-full" disabled={submitting || settingsLoading || Boolean(settingsError) || !paymentMethods.length || !paymentMethods.includes(form.payment_method)}>{submitting ? "Placing order…" : "Place order"}</Button>
           <p className="mt-3 text-center text-[11px] text-muted-foreground">You'll receive an order number and Instagram link next.</p>
         </aside>
       </form>

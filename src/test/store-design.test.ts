@@ -31,6 +31,11 @@ describe("Store design controls", () => {
   it("keeps checkout methods aligned with saved payment display settings", () => {
     expect(enabledPaymentMethods()).toEqual(["cashapp", "zelle"]);
     expect(enabledPaymentMethods({ payment_methods: "zelle" })).toEqual(["zelle"]);
-    expect(enabledPaymentMethods({ payment_methods: "" })).toEqual(["cashapp", "zelle"]);
+    expect(enabledPaymentMethods({ payment_methods: "" })).toEqual([]);
+    expect(enabledPaymentMethods({ payment_methods: "unsupported" })).toEqual([]);
+    expect(enabledPaymentMethods({ payment_methods: "cashapp, zelle, cashapp" })).toEqual([
+      "cashapp",
+      "zelle",
+    ]);
   });
 });
