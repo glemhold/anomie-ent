@@ -20,6 +20,7 @@ import { AboutContent, PoliciesContent } from "@/components/store/info-content";
 import { supabase } from "@/integrations/supabase/client";
 import { pageHead } from "@/lib/seo";
 import { uploadMedia, useSettings, usePublicProducts } from "@/lib/store";
+import { saveAndVerifySettings, settingsEqual } from "@/lib/store-settings";
 import {
   enabledPaymentMethods,
   PAYMENT_METHODS,
@@ -50,17 +51,24 @@ export const Route = createFileRoute("/_authenticated/admin/content")({
 });
 
 function Content() {
-  const { data: settings, isLoading: settingsLoading, error: settingsError } = useSettings();
+  const {
+    data: settings,
+    isLoading: settingsLoading,
+    error: settingsError,
+    refetch: refetchSettings,
+  } = useSettings();
   const { data: products } = usePublicProducts();
   const client = useQueryClient();
   const [form, setForm] = useState<Record<string, string>>({});
   const [baseline, setBaseline] = useState<Record<string, string>>({});
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [saveNeedsVerification, setSaveNeedsVerification] = useState(false);
   const [uploading, setUploading] = useState<"video" | "audio" | null>(null);
   const [section, setSection] = useState<Section>("banner");
   const [mobile, setMobile] = useState(false);
-  const dirty = JSON.stringify(form) !== JSON.stringify(baseline);
+  const dirty = !settingsEqual(form, baseline);
   const draftDirty = useRef(false);
   draftDirty.current = dirty;
 
@@ -68,6 +76,7 @@ function Content() {
     if (settings && !draftDirty.current) {
       setForm(settings);
       setBaseline(settings);
+      setSettingsLoaded(true);
     }
   }, [settings]);
 
@@ -80,9 +89,24 @@ function Content() {
   const font = storefrontFont(form);
   const selectedMethods = enabledPaymentMethods(form);
   const update = (key: string, value: string) => {
-    setSaveError("");
+    if (!saveNeedsVerification) setSaveError("");
     setForm((current) => ({ ...current, [key]: value }));
   };
+
+  async function reloadSavedSettings() {
+    const result = await refetchSettings();
+    if (result.error || !result.data) {
+      const message = result.error?.message ?? "Could not load saved settings";
+      setSaveError(message);
+      toast.error(message);
+      return;
+    }
+    setForm(result.data);
+    setBaseline(result.data);
+    setSaveNeedsVerification(false);
+    setSaveError("");
+    client.setQueryData(["settings"], result.data);
+  }
 
   async function uploadStoreMedia(kind: "video" | "audio", file: File | undefined) {
     if (!file) return;
@@ -129,6 +153,10 @@ function Content() {
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
+    if (!settingsLoaded || settingsLoading || settingsError || !settings) {
+      setSaveError("Saved settings are not available yet. Wait for them to load, then try again.");
+      return;
+    }
     for (const key of ["instagram_url", "tiktok_url", "twitter_url", "video_url", "audio_url"]) {
       if (form[key] && !/^https:\/\//i.test(form[key] ?? "")) {
         setSection(key === "video_url" || key === "audio_url" ? "media" : "settings");
@@ -139,22 +167,34 @@ function Content() {
 
     setSaving(true);
     setSaveError("");
+    setSaveNeedsVerification(false);
+    let writeAttempted = false;
     try {
-      const result = await supabase.from("site_settings").upsert(
-        Object.entries(form).map(([key, value]) => ({
-          key,
-          value,
-          updated_at: new Date().toISOString(),
-        })),
+      const persisted = await saveAndVerifySettings(
+        form,
+        async (rows) => {
+          writeAttempted = true;
+          const result = await supabase
+            .from("site_settings")
+            .upsert(
+              rows.map(({ key, value }) => ({ key, value, updated_at: new Date().toISOString() })),
+            );
+          if (result.error) throw result.error;
+        },
+        async () => {
+          const result = await supabase.from("site_settings").select("key,value");
+          if (result.error) throw result.error;
+          return result.data ?? [];
+        },
       );
-      if (result.error) throw result.error;
-      const saved = { ...form };
-      setBaseline(saved);
-      await client.invalidateQueries({ queryKey: ["settings"] });
+      setForm(persisted);
+      setBaseline(persisted);
+      client.setQueryData(["settings"], persisted);
       toast.success("Storefront changes published");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not save store design";
       setSaveError(message);
+      setSaveNeedsVerification(writeAttempted);
       toast.error(message);
     } finally {
       setSaving(false);
@@ -175,7 +215,17 @@ function Content() {
         </div>
         <div className="flex items-center gap-2">
           <span role="status" className="mr-2 text-xs text-muted-foreground">
-            {saving ? "Publishing…" : dirty ? "Unpublished preview" : "All changes published"}
+            {saving
+              ? "Saving and verifying…"
+              : settingsLoading || !settingsLoaded
+                ? "Loading saved settings…"
+                : settingsError
+                  ? "Could not verify saved settings"
+                  : saveNeedsVerification
+                    ? "Save status needs verification"
+                    : dirty
+                      ? "Unsaved preview"
+                      : "Saved settings"}
           </span>
           <Button
             type="button"
@@ -183,12 +233,22 @@ function Content() {
             disabled={!dirty || saving}
             onClick={() => {
               setForm(baseline);
-              setSaveError("");
+              if (!saveNeedsVerification) setSaveError("");
             }}
           >
             Discard
           </Button>
-          <Button type="submit" disabled={saving || !settings || !dirty}>
+          <Button
+            type="submit"
+            disabled={
+              saving ||
+              !settingsLoaded ||
+              settingsLoading ||
+              Boolean(settingsError) ||
+              !settings ||
+              !dirty
+            }
+          >
             <Check />
             {saving ? "Publishing…" : "Publish changes"}
           </Button>
@@ -207,6 +267,16 @@ function Content() {
       {saveError && (
         <p role="alert" className="mb-4 border border-destructive p-3 text-sm">
           {saveError}
+          {saveNeedsVerification && (
+            <Button
+              type="button"
+              variant="link"
+              className="ml-2 h-auto p-0"
+              onClick={() => void reloadSavedSettings()}
+            >
+              Reload saved values
+            </Button>
+          )}
         </p>
       )}
 
@@ -239,7 +309,10 @@ function Content() {
               ))}
             </div>
           </div>
-          <div className="space-y-5 p-4">
+          <fieldset
+            disabled={saving || !settingsLoaded || settingsLoading || Boolean(settingsError)}
+            className="space-y-5 p-4 disabled:opacity-70"
+          >
             {section === "banner" && (
               <>
                 <h3 className="text-sm">Homepage banner</h3>
@@ -562,7 +635,7 @@ function Content() {
                 ))}
               </>
             )}
-          </div>
+          </fieldset>
         </aside>
 
         <section className="min-w-0 border bg-muted/40">
@@ -570,7 +643,12 @@ function Content() {
             <p className="text-xs">
               Storefront preview{" "}
               <span className="text-muted-foreground">
-                · {dirty ? "unpublished changes" : "published version"}
+                ·{" "}
+                {saveNeedsVerification
+                  ? "saved state unverified"
+                  : dirty
+                    ? "unpublished changes"
+                    : "saved version"}
               </span>
             </p>
             <div className="flex gap-1">
