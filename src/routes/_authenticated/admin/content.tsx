@@ -140,15 +140,13 @@ function Content() {
     setSaving(true);
     setSaveError("");
     try {
-      const result = await supabase
-        .from("site_settings")
-        .upsert(
-          Object.entries(form).map(([key, value]) => ({
-            key,
-            value,
-            updated_at: new Date().toISOString(),
-          })),
-        );
+      const result = await supabase.from("site_settings").upsert(
+        Object.entries(form).map(([key, value]) => ({
+          key,
+          value,
+          updated_at: new Date().toISOString(),
+        })),
+      );
       if (result.error) throw result.error;
       const saved = { ...form };
       setBaseline(saved);
@@ -530,8 +528,9 @@ function Content() {
                   </div>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  Media is never autoplayed. Use HTTPS URLs; uploaded files use the existing media
-                  storage bucket.
+                  Store audio attempts to autoplay when a customer opens the site. Some browsers
+                  block sound until the customer interacts; visible audio controls remain available.
+                  Use HTTPS URLs and the existing media storage bucket.
                 </p>
               </>
             )}
