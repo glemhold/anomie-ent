@@ -8,6 +8,7 @@ import { CartSheet } from "@/components/store/cart-sheet";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { storefrontFont } from "@/lib/store-design";
 import { StoreAudioPlayer } from "@/components/store/store-media";
+import { StoreIntro } from "@/components/store/store-intro";
 
 export const Route = createFileRoute("/_store")({ component: StoreLayout });
 
@@ -18,6 +19,12 @@ function StoreLayout() {
 
   return (
     <div className="storefront flex min-h-screen flex-col" style={{ fontFamily: font.family }}>
+      <StoreIntro
+        url={settings?.["intro_video_url"]}
+        enabled={settings?.["intro_video_enabled"]}
+        playMode={settings?.["intro_video_play_mode"]}
+      />
+
       {settings?.announcement ? (
         <div className="bg-primary px-3 py-2 text-center text-[11px] tracking-wide text-primary-foreground">
           {settings.announcement}
