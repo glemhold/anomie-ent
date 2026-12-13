@@ -1,3 +1,4 @@
+
 import {
   useEffect,
   useMemo,
@@ -113,10 +114,6 @@ function getCategory(product: ProductFull): Category {
   return "Tops";
 }
 
-function isSmartCategory(category: Category): category is "Tops" | "Bottoms" {
-  return category === "Tops" || category === "Bottoms";
-}
-
 function StylePage() {
   const {
     data: products = [],
@@ -137,10 +134,6 @@ function StylePage() {
   const [lookName, setLookName] = useState("");
   const [storageReady, setStorageReady] = useState(false);
 
-  const [smartRendered, setSmartRendered] = useState<
-    Record<string, boolean>
-  >({});
-
   const stageRef = useRef<HTMLDivElement>(null);
 
   const dragRef = useRef<{
@@ -155,31 +148,6 @@ function StylePage() {
     model === "male"
       ? "/images/IMG_5319.jpeg"
       : "/images/IMG_5320.jpeg";
-
-  // Detect the model's pose and convert landmarks into stage coordinates.
-  const {
-    landmarks,
-    stageWidth,
-    stageHeight,
-    poseStatus,
-  } = useStyleModelPose(modelImage, stageRef);
-
-  // Keep this callback stable so the garment renderer does not repeatedly reset.
-  const handleRenderStateChange = useCallback(
-    (layerId: string, rendered: boolean) => {
-      setSmartRendered((current) => {
-        if (current[layerId] === rendered) {
-          return current;
-        }
-
-        return {
-          ...current,
-          [layerId]: rendered,
-        };
-      });
-    },
-    [],
-  );
 
   useEffect(() => {
     try {
@@ -235,7 +203,13 @@ function StylePage() {
       };
     }
 
-    return getSmartFitPosition(cat as FitCategory, model);
+    return {
+      x: 50,
+      y: cat === "Bottoms" ? 62 : 38,
+      width: cat === "Bottoms" ? 48 : 46,
+      height: cat === "Bottoms" ? 38 : 34,
+      rotation: 0,
+    };
   }
 
   function addLayer(
@@ -411,18 +385,11 @@ function StylePage() {
       current.filter((layer) => layer.id !== selectedId),
     );
 
-    setSmartRendered((current) => {
-      const next = { ...current };
-      delete next[selectedId];
-      return next;
-    });
-
     setSelectedId(null);
   }
 
   function clearOutfit() {
     setLayers([]);
-    setSmartRendered({});
     setSelectedId(null);
   }
 
@@ -461,7 +428,6 @@ function StylePage() {
     setLayers(
       (item.layers ?? []).map(normalizeLayer),
     );
-    setSmartRendered({});
     setSelectedId(null);
 
     document
@@ -596,126 +562,51 @@ function StylePage() {
                   draggable={false}
                 />
 
-                {layers.map((layer) => {
-                  const canUseSmartFit =
-                    isSmartCategory(layer.category) &&
-                    landmarks !== null &&
-                    stageWidth > 0 &&
-                    stageHeight > 0;
+                {layers.map((layer) => (
+                  <div
+                    key={layer.id}
+                    onPointerDown={(event) =>
+                      startDrag(event, layer)
+                    }
+                    onClick={() =>
+                      setSelectedId(layer.id)
+                    }
+                    className={`absolute cursor-move select-none ${
+                      selectedId === layer.id
+                        ? "outline outline-2 outline-black outline-offset-2"
+                        : ""
+                    }`}
+                    style={{
+                      left: `${layer.x}%`,
+                      top: `${layer.y}%`,
+                      width: `${layer.width}%`,
+                      height: `${layer.height}%`,
+                      transform: `translate(-50%, -50%) rotate(${layer.rotation}deg)`,
+                      transformOrigin: "center center",
+                      zIndex: layer.z + 2,
+                      touchAction: "none",
+                    }}
+                  >
+                    <img
+                      src={layer.image}
+                      alt={layer.name}
+                      draggable={false}
+                      className="pointer-events-none h-full w-full object-contain"
+                    />
 
-                  if (canUseSmartFit) {
-                    return (
-                      <div
-                        key={layer.id}
-                        className="pointer-events-none absolute inset-0"
-                        style={{ zIndex: layer.z + 2 }}
-                      >
-                        <SmartGarmentLayer
-                          layerId={layer.id}
-                          image={layer.image}
-                          name={layer.name}
-                          category={layer.category as "Tops" | "Bottoms"}
-                          landmarks={landmarks}
-                          stageWidth={stageWidth}
-                          stageHeight={stageHeight}
-                          onRenderStateChange={
-                            handleRenderStateChange
-                          }
-                        />
-
-                        {!smartRendered[layer.id] && (
-                          <div
-                            className="pointer-events-auto absolute cursor-move select-none"
-                            style={{
-                              left: `${layer.x}%`,
-                              top: `${layer.y}%`,
-                              width: `${layer.width}%`,
-                              height: `${layer.height}%`,
-                              transform: `translate(-50%, -50%) rotate(${layer.rotation}deg)`,
-                              zIndex: layer.z + 3,
-                              touchAction: "none",
-                            }}
-                            onPointerDown={(event) =>
-                              startDrag(event, layer)
-                            }
-                            onClick={() =>
-                              setSelectedId(layer.id)
-                            }
-                          >
-                            <img
-                              src={layer.image}
-                              alt={layer.name}
-                              draggable={false}
-                              className="pointer-events-none h-full w-full object-contain"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <div
-                      key={layer.id}
-                      onPointerDown={(event) =>
-                        startDrag(event, layer)
-                      }
-                      onClick={() =>
-                        setSelectedId(layer.id)
-                      }
-                      className={`absolute cursor-move select-none ${
-                        selectedId === layer.id
-                          ? "outline outline-2 outline-black outline-offset-2"
-                          : ""
-                      }`}
-                      style={{
-                        left: `${layer.x}%`,
-                        top: `${layer.y}%`,
-                        width: `${layer.width}%`,
-                        height: `${layer.height}%`,
-                        transform: `translate(-50%, -50%) rotate(${layer.rotation}deg)`,
-                        transformOrigin: "center center",
-                        zIndex: layer.z + 2,
-                        touchAction: "none",
-                      }}
-                    >
-                      <img
-                        src={layer.image}
-                        alt={layer.name}
-                        draggable={false}
-                        className="pointer-events-none h-full w-full object-contain"
-                      />
-
-                      {selectedId === layer.id && (
-                        <span className="absolute -top-5 left-0 whitespace-nowrap bg-black px-2 py-1 text-[9px] text-white">
-                          {layer.name}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
+                    {selectedId === layer.id && (
+                      <span className="absolute -top-5 left-0 whitespace-nowrap bg-black px-2 py-1 text-[9px] text-white">
+                        {layer.name}
+                      </span>
+                    )}
+                  </div>
+                ))}
 
                 {!layers.length && (
                   <div className="absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap bg-black/75 px-4 py-2 text-[10px] uppercase tracking-widest text-white">
                     Add clothing to start
                   </div>
                 )}
-              </div>
-
-              <div className="mx-auto mt-3 max-w-[520px]">
-                <p className="text-center text-[10px] text-muted-foreground">
-                  {poseStatus === "loading" &&
-                    "Preparing smart fitting…"}
-
-                  {poseStatus === "ready" &&
-                    "Model pose detected."}
-
-                  {poseStatus === "unavailable" &&
-                    "Pose not detected. Using standard clothing placement."}
-
-                  {poseStatus === "error" &&
-                    "Smart fitting unavailable. Using standard clothing placement."}
-                </p>
               </div>
 
               <div className="mx-auto mt-4 max-w-[520px] border p-4">
@@ -729,11 +620,7 @@ function StylePage() {
 
                     <p className="mt-1 text-[10px] text-muted-foreground">
                       <Move className="mr-1 inline h-3 w-3" />
-                      {selectedLayer &&
-                      isSmartCategory(selectedLayer.category) &&
-                      smartRendered[selectedLayer.id]
-                        ? "Smart fitting positions this item using detected body landmarks."
-                        : "Drag an item on the model to move it."}
+                      Drag an item on the model to move it.
                     </p>
                   </div>
 
@@ -762,101 +649,94 @@ function StylePage() {
 
                 {selectedLayer && (
                   <div className="mt-5 space-y-5">
-                    {!(
-                      isSmartCategory(selectedLayer.category) &&
-                      smartRendered[selectedLayer.id]
-                    ) && (
-                      <>
-                        <div>
-                          <div className="mb-2 flex justify-between text-xs">
-                            <label htmlFor="layer-width">
-                              Width
-                            </label>
-                            <span>
-                              {Math.round(selectedLayer.width)}%
-                            </span>
-                          </div>
+                    <div>
+                      <div className="mb-2 flex justify-between text-xs">
+                        <label htmlFor="layer-width">
+                          Width
+                        </label>
+                        <span>
+                          {Math.round(selectedLayer.width)}%
+                        </span>
+                      </div>
 
-                          <input
-                            id="layer-width"
-                            type="range"
-                            min="5"
-                            max="100"
-                            value={selectedLayer.width}
-                            onChange={(event) =>
-                              updateSelected(
-                                "width",
-                                Number(event.target.value),
-                              )
-                            }
-                            className="w-full"
-                          />
-                        </div>
+                      <input
+                        id="layer-width"
+                        type="range"
+                        min="5"
+                        max="100"
+                        value={selectedLayer.width}
+                        onChange={(event) =>
+                          updateSelected(
+                            "width",
+                            Number(event.target.value),
+                          )
+                        }
+                        className="w-full"
+                      />
+                    </div>
 
-                        <div>
-                          <div className="mb-2 flex justify-between text-xs">
-                            <label htmlFor="layer-height">
-                              Height
-                            </label>
-                            <span>
-                              {Math.round(selectedLayer.height)}%
-                            </span>
-                          </div>
+                    <div>
+                      <div className="mb-2 flex justify-between text-xs">
+                        <label htmlFor="layer-height">
+                          Height
+                        </label>
+                        <span>
+                          {Math.round(selectedLayer.height)}%
+                        </span>
+                      </div>
 
-                          <input
-                            id="layer-height"
-                            type="range"
-                            min="5"
-                            max="100"
-                            value={selectedLayer.height}
-                            onChange={(event) =>
-                              updateSelected(
-                                "height",
-                                Number(event.target.value),
-                              )
-                            }
-                            className="w-full"
-                          />
-                        </div>
+                      <input
+                        id="layer-height"
+                        type="range"
+                        min="5"
+                        max="100"
+                        value={selectedLayer.height}
+                        onChange={(event) =>
+                          updateSelected(
+                            "height",
+                            Number(event.target.value),
+                          )
+                        }
+                        className="w-full"
+                      />
+                    </div>
 
-                        <div>
-                          <div className="mb-2 flex justify-between text-xs">
-                            <label htmlFor="layer-rotation">
-                              Rotation
-                            </label>
-                            <span>
-                              {selectedLayer.rotation}°
-                            </span>
-                          </div>
+                    <div>
+                      <div className="mb-2 flex justify-between text-xs">
+                        <label htmlFor="layer-rotation">
+                          Rotation
+                        </label>
+                        <span>
+                          {selectedLayer.rotation}°
+                        </span>
+                      </div>
 
-                          <input
-                            id="layer-rotation"
-                            type="range"
-                            min="-180"
-                            max="180"
-                            value={selectedLayer.rotation}
-                            onChange={(event) =>
-                              updateSelected(
-                                "rotation",
-                                Number(event.target.value),
-                              )
-                            }
-                            className="w-full"
-                          />
-                        </div>
+                      <input
+                        id="layer-rotation"
+                        type="range"
+                        min="-180"
+                        max="180"
+                        value={selectedLayer.rotation}
+                        onChange={(event) =>
+                          updateSelected(
+                            "rotation",
+                            Number(event.target.value),
+                          )
+                        }
+                        className="w-full"
+                      />
+                    </div>
 
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            updateSelected("rotation", 0)
-                          }
-                        >
-                          <RotateCw className="mr-2 h-4 w-4" />
-                          Straighten item
-                        </Button>
-                      </>
-                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        updateSelected("rotation", 0)
+                      }
+                    >
+                      <RotateCw className="mr-2 h-4 w-4" />
+                      Straighten item
+                    </Button>
                   </div>
                 )}
               </div>
