@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -15,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/admin/field";
 import { MediaPicker } from "@/components/admin/media-picker";
+import { PaymentMethodEditor } from "@/components/admin/payment-method-editor";
 import { Homepage } from "@/components/store/homepage";
 import { AboutContent, PoliciesContent } from "@/components/store/info-content";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,8 +24,6 @@ import { pageHead } from "@/lib/seo";
 import { uploadMedia, useSettings, usePublicProducts } from "@/lib/store";
 import { saveAndVerifySettings, settingsEqual } from "@/lib/store-settings";
 import {
-  enabledPaymentMethods,
-  PAYMENT_METHODS,
   STOREFRONT_FONTS,
   storeDesign,
   storefrontFont,
@@ -37,9 +37,20 @@ const contactFields = [
   ["tiktok_url", "TikTok link"],
   ["twitter_url", "X / Twitter link"],
 ] as const;
-const mediaLimits = { video: 100 * 1024 * 1024, audio: 20 * 1024 * 1024 };
 
-type Section = "banner" | "products" | "content" | "appearance" | "payments" | "media" | "settings";
+const mediaLimits = {
+  video: 100 * 1024 * 1024,
+  audio: 20 * 1024 * 1024,
+};
+
+type Section =
+  | "banner"
+  | "products"
+  | "content"
+  | "appearance"
+  | "payments"
+  | "media"
+  | "settings";
 
 export const Route = createFileRoute("/_authenticated/admin/content")({
   head: () =>
@@ -57,8 +68,10 @@ function Content() {
     error: settingsError,
     refetch: refetchSettings,
   } = useSettings();
+
   const { data: products } = usePublicProducts();
   const client = useQueryClient();
+
   const [form, setForm] = useState<Record<string, string>>({});
   const [baseline, setBaseline] = useState<Record<string, string>>({});
   const [settingsLoaded, setSettingsLoaded] = useState(false);
@@ -68,6 +81,7 @@ function Content() {
   const [uploading, setUploading] = useState<"video" | "audio" | null>(null);
   const [section, setSection] = useState<Section>("banner");
   const [mobile, setMobile] = useState(false);
+
   const dirty = !settingsEqual(form, baseline);
   const draftDirty = useRef(false);
   draftDirty.current = dirty;
@@ -85,9 +99,10 @@ function Content() {
     enableBeforeUnload: dirty,
     withResolver: true,
   });
+
   const design = storeDesign(form);
   const font = storefrontFont(form);
-  const selectedMethods = enabledPaymentMethods(form);
+
   const update = (key: string, value: string) => {
     if (!saveNeedsVerification) setSaveError("");
     setForm((current) => ({ ...current, [key]: value }));
@@ -95,12 +110,14 @@ function Content() {
 
   async function reloadSavedSettings() {
     const result = await refetchSettings();
+
     if (result.error || !result.data) {
       const message = result.error?.message ?? "Could not load saved settings";
       setSaveError(message);
       toast.error(message);
       return;
     }
+
     setForm(result.data);
     setBaseline(result.data);
     setSaveNeedsVerification(false);
@@ -108,25 +125,40 @@ function Content() {
     client.setQueryData(["settings"], result.data);
   }
 
-  async function uploadStoreMedia(kind: "video" | "audio", file: File | undefined) {
+  async function uploadStoreMedia(
+    kind: "video" | "audio",
+    file: File | undefined,
+  ) {
     if (!file) return;
+
     const supportedTypes =
       kind === "video"
         ? ["video/mp4", "video/webm", "video/ogg"]
-        : ["audio/mpeg", "audio/wav", "audio/x-wav", "audio/ogg", "audio/webm", "audio/mp4"];
-    const supported = supportedTypes.includes(file.type);
-    if (!supported) {
+        : [
+            "audio/mpeg",
+            "audio/wav",
+            "audio/x-wav",
+            "audio/ogg",
+            "audio/webm",
+            "audio/mp4",
+          ];
+
+    if (!supportedTypes.includes(file.type)) {
       toast.error(`Choose a supported ${kind} file`);
       return;
     }
+
     if (file.size > mediaLimits[kind]) {
       toast.error(
-        `${kind === "video" ? "Video" : "Audio"} files must be ${kind === "video" ? "100 MB" : "20 MB"} or smaller`,
+        `${kind === "video" ? "Video" : "Audio"} files must be ${
+          kind === "video" ? "100 MB" : "20 MB"
+        } or smaller`,
       );
       return;
     }
 
     setUploading(kind);
+
     try {
       const asset = await uploadMedia(file, `store-${kind}`);
       update(`${kind}_url`, asset.url);
@@ -134,32 +166,35 @@ function Content() {
         `${kind === "video" ? "Video" : "Audio"} uploaded. Preview it, then publish your changes.`,
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : `Could not upload ${kind}`);
+      toast.error(
+        error instanceof Error ? error.message : `Could not upload ${kind}`,
+      );
     } finally {
       setUploading(null);
     }
   }
 
-  function togglePaymentMethod(method: string, checked: boolean) {
-    const next = checked
-      ? [...selectedMethods, method]
-      : selectedMethods.filter((value) => value !== method);
-    if (!next.length) {
-      toast.error("Keep at least one checkout payment method enabled");
-      return;
-    }
-    update("payment_methods", next.join(","));
-  }
-
   async function save(event: React.FormEvent) {
     event.preventDefault();
+
     if (!settingsLoaded || settingsLoading || settingsError || !settings) {
-      setSaveError("Saved settings are not available yet. Wait for them to load, then try again.");
+      setSaveError(
+        "Saved settings are not available yet. Wait for them to load, then try again.",
+      );
       return;
     }
-    for (const key of ["instagram_url", "tiktok_url", "twitter_url", "video_url", "audio_url"]) {
+
+    for (const key of [
+      "instagram_url",
+      "tiktok_url",
+      "twitter_url",
+      "video_url",
+      "audio_url",
+    ]) {
       if (form[key] && !/^https:\/\//i.test(form[key] ?? "")) {
-        setSection(key === "video_url" || key === "audio_url" ? "media" : "settings");
+        setSection(
+          key === "video_url" || key === "audio_url" ? "media" : "settings",
+        );
         setSaveError("Links must start with https://");
         return;
       }
@@ -168,31 +203,45 @@ function Content() {
     setSaving(true);
     setSaveError("");
     setSaveNeedsVerification(false);
+
     let writeAttempted = false;
+
     try {
       const persisted = await saveAndVerifySettings(
         form,
         async (rows) => {
           writeAttempted = true;
+
           const result = await supabase
             .from("site_settings")
             .upsert(
-              rows.map(({ key, value }) => ({ key, value, updated_at: new Date().toISOString() })),
+              rows.map(({ key, value }) => ({
+                key,
+                value,
+                updated_at: new Date().toISOString(),
+              })),
             );
+
           if (result.error) throw result.error;
         },
         async () => {
-          const result = await supabase.from("site_settings").select("key,value");
+          const result = await supabase
+            .from("site_settings")
+            .select("key,value");
+
           if (result.error) throw result.error;
           return result.data ?? [];
         },
       );
+
       setForm(persisted);
       setBaseline(persisted);
       client.setQueryData(["settings"], persisted);
       toast.success("Storefront changes published");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Could not save store design";
+      const message =
+        error instanceof Error ? error.message : "Could not save store design";
+
       setSaveError(message);
       setSaveNeedsVerification(writeAttempted);
       toast.error(message);
@@ -213,6 +262,7 @@ function Content() {
             Preview edits locally. Publishing saves them for customers.
           </p>
         </div>
+
         <div className="flex items-center gap-2">
           <span role="status" className="mr-2 text-xs text-muted-foreground">
             {saving
@@ -227,6 +277,7 @@ function Content() {
                       ? "Unsaved preview"
                       : "Saved settings"}
           </span>
+
           <Button
             type="button"
             variant="outline"
@@ -238,6 +289,7 @@ function Content() {
           >
             Discard
           </Button>
+
           <Button
             type="submit"
             disabled={
@@ -254,16 +306,19 @@ function Content() {
           </Button>
         </div>
       </div>
+
       {settingsLoading && (
         <p role="status" className="mb-4 text-sm text-muted-foreground">
           Loading saved storefront settings…
         </p>
       )}
+
       {settingsError && (
         <p role="alert" className="mb-4 border border-destructive p-3 text-sm">
           Could not load saved storefront settings. {settingsError.message}
         </p>
       )}
+
       {saveError && (
         <p role="alert" className="mb-4 border border-destructive p-3 text-sm">
           {saveError}
@@ -284,6 +339,7 @@ function Content() {
         <aside className="border bg-background">
           <div className="border-b p-4">
             <h2 className="text-sm">Store controls</h2>
+
             <div className="mt-3 grid grid-cols-2 gap-2">
               {(
                 [
@@ -309,25 +365,36 @@ function Content() {
               ))}
             </div>
           </div>
+
           <fieldset
-            disabled={saving || !settingsLoaded || settingsLoading || Boolean(settingsError)}
+            disabled={
+              saving ||
+              !settingsLoaded ||
+              settingsLoading ||
+              Boolean(settingsError)
+            }
             className="space-y-5 p-4 disabled:opacity-70"
           >
             {section === "banner" && (
               <>
                 <h3 className="text-sm">Homepage banner</h3>
+
                 <label className="flex gap-2 text-sm">
                   <input
                     type="checkbox"
                     checked={design.showBanner}
-                    onChange={(event) => update("show_banner", String(event.target.checked))}
+                    onChange={(event) =>
+                      update("show_banner", String(event.target.checked))
+                    }
                   />
                   Show banner
                 </label>
+
                 <MediaPicker
                   label="Choose banner image"
                   onSelect={(url) => update("hero_image", url)}
                 />
+
                 <Button
                   type="button"
                   variant="link"
@@ -336,27 +403,40 @@ function Content() {
                 >
                   Use deer image
                 </Button>
+
                 <Field label="Banner title">
                   <Input
                     value={form["hero_title"] ?? ""}
-                    onChange={(event) => update("hero_title", event.target.value)}
+                    onChange={(event) =>
+                      update("hero_title", event.target.value)
+                    }
                   />
                 </Field>
+
                 <Field label="Banner subtitle">
                   <Input
                     value={form["hero_subtitle"] ?? ""}
-                    onChange={(event) => update("hero_subtitle", event.target.value)}
+                    onChange={(event) =>
+                      update("hero_subtitle", event.target.value)
+                    }
                   />
                 </Field>
+
                 <label className="flex gap-2 text-sm">
                   <input
                     type="checkbox"
                     checked={design.showBannerCopy}
-                    onChange={(event) => update("show_banner_copy", String(event.target.checked))}
+                    onChange={(event) =>
+                      update("show_banner_copy", String(event.target.checked))
+                    }
                   />
                   Show banner text
                 </label>
-                <Field label="Banner height" hint={`${design.bannerHeight}px`}>
+
+                <Field
+                  label="Banner height"
+                  hint={`${design.bannerHeight}px`}
+                >
                   <Input
                     aria-label="Banner height"
                     type="range"
@@ -364,85 +444,117 @@ function Content() {
                     max="900"
                     step="20"
                     value={design.bannerHeight}
-                    onChange={(event) => update("banner_height", event.target.value)}
+                    onChange={(event) =>
+                      update("banner_height", event.target.value)
+                    }
                   />
                 </Field>
+
                 <Field label="Image display">
                   <select
                     className="w-full border bg-background p-2"
                     value={design.bannerFit}
-                    onChange={(event) => update("banner_fit", event.target.value)}
+                    onChange={(event) =>
+                      update("banner_fit", event.target.value)
+                    }
                   >
                     <option value="contain">Show whole image</option>
                     <option value="cover">Fill banner (crop edges)</option>
                   </select>
                 </Field>
+
                 <label className="flex gap-2 text-sm">
                   <input
                     type="checkbox"
                     checked={design.showPaymentMethods}
                     onChange={(event) =>
-                      update("show_payment_methods", String(event.target.checked))
+                      update(
+                        "show_payment_methods",
+                        String(event.target.checked),
+                      )
                     }
                   />
                   Show enabled payment options in banner
                 </label>
               </>
             )}
+
             {section === "products" && (
               <>
                 <h3 className="text-sm">Product grid</h3>
+
                 <label className="flex gap-2 text-sm">
                   <input
                     type="checkbox"
                     checked={design.showProducts}
-                    onChange={(event) => update("show_products", String(event.target.checked))}
+                    onChange={(event) =>
+                      update("show_products", String(event.target.checked))
+                    }
                   />
                   Show products
                 </label>
+
                 <Field label="Homepage product heading">
                   <Input
                     value={form["home_heading"] ?? ""}
-                    onChange={(event) => update("home_heading", event.target.value)}
+                    onChange={(event) =>
+                      update("home_heading", event.target.value)
+                    }
                   />
                 </Field>
+
                 <Field label="Desktop columns">
                   <select
                     className="w-full border bg-background p-2"
                     value={design.columns}
-                    onChange={(event) => update("product_columns", event.target.value)}
+                    onChange={(event) =>
+                      update("product_columns", event.target.value)
+                    }
                   >
                     <option value="2">2 columns</option>
                     <option value="3">3 columns</option>
                     <option value="4">4 columns · catalog style</option>
                   </select>
                 </Field>
+
                 <Button asChild variant="outline" className="w-full">
-                  <Link to="/admin/products">Manage products & descriptions</Link>
+                  <Link to="/admin/products">
+                    Manage products & descriptions
+                  </Link>
                 </Button>
+
                 <Button asChild variant="outline" className="w-full">
                   <Link to="/admin/media">Manage mockups & images</Link>
                 </Button>
               </>
             )}
+
             {section === "content" && (
               <>
                 <h3 className="text-sm">About the brand</h3>
+
                 <Field label="Brand story">
                   <Textarea
                     rows={5}
                     value={form["brand_story"] ?? form["about"] ?? ""}
-                    onChange={(event) => update("brand_story", event.target.value)}
+                    onChange={(event) =>
+                      update("brand_story", event.target.value)
+                    }
                   />
                 </Field>
+
                 <Field label="Brand description">
                   <Textarea
                     rows={4}
                     value={form["brand_description"] ?? ""}
-                    onChange={(event) => update("brand_description", event.target.value)}
+                    onChange={(event) =>
+                      update("brand_description", event.target.value)
+                    }
                   />
                 </Field>
+
                 <h3 className="border-t pt-4 text-sm">Policies</h3>
+
                 {(
                   [
                     ["shipping_policy", "Shipping policy"],
@@ -461,18 +573,23 @@ function Content() {
                 ))}
               </>
             )}
+
             {section === "appearance" && (
               <>
                 <h3 className="text-sm">Storefront font</h3>
+
                 <p className="text-xs text-muted-foreground">
                   Choose a type style and preview it before publishing.
                 </p>
+
                 <div className="grid grid-cols-2 gap-2">
                   {STOREFRONT_FONTS.map((option) => (
                     <Button
                       key={option.value}
                       type="button"
-                      variant={font.value === option.value ? "default" : "outline"}
+                      variant={
+                        font.value === option.value ? "default" : "outline"
+                      }
                       aria-pressed={font.value === option.value}
                       onClick={() => update("store_font", option.value)}
                       style={{ fontFamily: option.family }}
@@ -481,46 +598,42 @@ function Content() {
                     </Button>
                   ))}
                 </div>
+
                 <div className="border p-4" style={{ fontFamily: font.family }}>
-                  <p className="text-xl">ANOMIE — independent streetwear</p>
-                  <p className="mt-2 text-sm">The quick brown fox jumps over the lazy dog.</p>
+                  <p className="text-xl">
+                    ANOMIE — independent streetwear
+                  </p>
+                  <p className="mt-2 text-sm">
+                    The quick brown fox jumps over the lazy dog.
+                  </p>
                 </div>
               </>
             )}
+
             {section === "payments" && (
-              <>
-                <h3 className="text-sm">Checkout payment options</h3>
-                <p className="text-xs leading-5 text-muted-foreground">
-                  These are the methods supported by the existing checkout. At least one must remain
-                  enabled.
-                </p>
-                {PAYMENT_METHODS.map((method) => (
-                  <label key={method.value} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={selectedMethods.includes(method.value)}
-                      onChange={(event) => togglePaymentMethod(method.value, event.target.checked)}
-                    />
-                    {method.label}
-                  </label>
-                ))}
-                <p className="text-xs text-muted-foreground">
-                  No card processor or payment integration is added; customers arrange the selected
-                  method after ordering.
-                </p>
-              </>
+              <PaymentMethodEditor
+                value={form["payment_methods_config"] ?? ""}
+                onChange={(value) =>
+                  update("payment_methods_config", value)
+                }
+              />
             )}
+
             {section === "media" && (
               <>
                 <h3 className="text-sm">Store video</h3>
+
                 <Field label="Video URL">
                   <Input
                     type="url"
                     placeholder="https://"
                     value={form["video_url"] ?? ""}
-                    onChange={(event) => update("video_url", event.target.value)}
+                    onChange={(event) =>
+                      update("video_url", event.target.value)
+                    }
                   />
                 </Field>
+
                 <Field
                   label={
                     uploading === "video"
@@ -532,20 +645,29 @@ function Content() {
                     type="file"
                     accept="video/mp4,video/webm,video/ogg"
                     disabled={Boolean(uploading)}
-                    onChange={(event) => void uploadStoreMedia("video", event.target.files?.[0])}
+                    onChange={(event) =>
+                      void uploadStoreMedia(
+                        "video",
+                        event.target.files?.[0],
+                      )
+                    }
                   />
                 </Field>
+
                 <Field label="Video placement">
                   <select
                     className="w-full border bg-background p-2"
                     value={form["video_placement"] ?? "home"}
-                    onChange={(event) => update("video_placement", event.target.value)}
+                    onChange={(event) =>
+                      update("video_placement", event.target.value)
+                    }
                   >
                     <option value="home">Homepage</option>
                     <option value="about">About page</option>
                     <option value="shop">Shop page</option>
                   </select>
                 </Field>
+
                 {form["video_url"] && (
                   <div className="space-y-2">
                     <video
@@ -557,20 +679,29 @@ function Content() {
                       className="max-h-64 w-full bg-black"
                       aria-label="Video preview"
                     />
-                    <Button type="button" variant="outline" onClick={() => update("video_url", "")}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => update("video_url", "")}
+                    >
                       Remove video from storefront
                     </Button>
                   </div>
                 )}
+
                 <h3 className="border-t pt-4 text-sm">Store audio</h3>
+
                 <Field label="Audio URL">
                   <Input
                     type="url"
                     placeholder="https://"
                     value={form["audio_url"] ?? ""}
-                    onChange={(event) => update("audio_url", event.target.value)}
+                    onChange={(event) =>
+                      update("audio_url", event.target.value)
+                    }
                   />
                 </Field>
+
                 <Field
                   label={
                     uploading === "audio"
@@ -582,9 +713,15 @@ function Content() {
                     type="file"
                     accept="audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4"
                     disabled={Boolean(uploading)}
-                    onChange={(event) => void uploadStoreMedia("audio", event.target.files?.[0])}
+                    onChange={(event) =>
+                      void uploadStoreMedia(
+                        "audio",
+                        event.target.files?.[0],
+                      )
+                    }
                   />
                 </Field>
+
                 {form["audio_url"] && (
                   <div className="space-y-2">
                     <audio
@@ -595,41 +732,56 @@ function Content() {
                       className="w-full"
                       aria-label="Audio preview"
                     />
-                    <Button type="button" variant="outline" onClick={() => update("audio_url", "")}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => update("audio_url", "")}
+                    >
                       Remove audio from storefront
                     </Button>
                   </div>
                 )}
+
                 <p className="text-xs text-muted-foreground">
-                  Store audio attempts to autoplay when a customer opens the site. Some browsers
-                  block sound until the customer interacts; visible audio controls remain available.
-                  Use HTTPS URLs and the existing media storage bucket.
+                  Store audio attempts to autoplay when a customer opens the
+                  site. Some browsers block sound until the customer
+                  interacts; visible audio controls remain available. Use
+                  HTTPS URLs and the existing media storage bucket.
                 </p>
               </>
             )}
+
             {section === "settings" && (
               <>
                 <h3 className="text-sm">Store messages & contact</h3>
+
                 <Field label="Announcement">
                   <Input
                     value={form["announcement"] ?? ""}
-                    onChange={(event) => update("announcement", event.target.value)}
+                    onChange={(event) =>
+                      update("announcement", event.target.value)
+                    }
                   />
                 </Field>
+
                 <Field label="Promotional message">
                   <Input
                     value={form["promo"] ?? ""}
                     onChange={(event) => update("promo", event.target.value)}
                   />
                 </Field>
+
                 <p className="text-xs text-muted-foreground">
                   Leave a message blank to hide its bar.
                 </p>
+
                 {contactFields.map(([key, label]) => (
                   <Field key={key} label={label}>
                     <Input
                       value={form[key] ?? ""}
-                      onChange={(event) => update(key, event.target.value)}
+                      onChange={(event) =>
+                        update(key, event.target.value)
+                      }
                     />
                   </Field>
                 ))}
@@ -651,6 +803,7 @@ function Content() {
                     : "saved version"}
               </span>
             </p>
+
             <div className="flex gap-1">
               <Button
                 type="button"
@@ -662,6 +815,7 @@ function Content() {
               >
                 <Monitor />
               </Button>
+
               <Button
                 type="button"
                 size="icon"
@@ -674,10 +828,14 @@ function Content() {
               </Button>
             </div>
           </div>
+
           <div className="max-h-[1100px] overflow-auto p-3 sm:p-5">
             <div
               className="mx-auto min-h-96 bg-background shadow-sm"
-              style={{ maxWidth: mobile ? 390 : undefined, fontFamily: font.family }}
+              style={{
+                maxWidth: mobile ? 390 : undefined,
+                fontFamily: font.family,
+              }}
               data-testid="store-preview"
             >
               {form["announcement"] && (
@@ -685,7 +843,11 @@ function Content() {
                   {form["announcement"]}
                 </div>
               )}
-              <div className="border-b p-5 text-center text-3xl">@anomie_ent</div>
+
+              <div className="border-b p-5 text-center text-3xl">
+                @anomie_ent
+              </div>
+
               {section === "content" ? (
                 <>
                   <AboutContent settings={form} />
@@ -703,8 +865,11 @@ function Content() {
                       aria-label="Video storefront preview"
                     />
                   ) : (
-                    <p className="text-sm text-muted-foreground">Add a video to preview it here.</p>
+                    <p className="text-sm text-muted-foreground">
+                      Add a video to preview it here.
+                    </p>
                   )}
+
                   {form["audio_url"] ? (
                     <audio
                       src={form["audio_url"]}
@@ -720,19 +885,32 @@ function Content() {
                   )}
                 </div>
               ) : (
-                <Homepage settings={form} products={products ?? []} editing onSelect={setSection} />
+                <Homepage
+                  settings={form}
+                  products={products ?? []}
+                  editing
+                  onSelect={setSection}
+                />
               )}
-              <div className="border-t p-6 text-center text-xs text-muted-foreground">© ANOMIE</div>
+
+              <div className="border-t p-6 text-center text-xs text-muted-foreground">
+                © ANOMIE
+              </div>
             </div>
           </div>
         </section>
       </div>
+
       <DialogForUnsaved blocker={blocker} />
     </form>
   );
 }
 
-function DialogForUnsaved({ blocker }: { blocker: ReturnType<typeof useBlocker> }) {
+function DialogForUnsaved({
+  blocker,
+}: {
+  blocker: ReturnType<typeof useBlocker>;
+}) {
   return (
     <Dialog
       open={blocker.status === "blocked"}
@@ -743,8 +921,11 @@ function DialogForUnsaved({ blocker }: { blocker: ReturnType<typeof useBlocker> 
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Leave without publishing?</DialogTitle>
-          <DialogDescription>Your preview changes have not been published.</DialogDescription>
+          <DialogDescription>
+            Your preview changes have not been published.
+          </DialogDescription>
         </DialogHeader>
+
         <div className="flex justify-end gap-2">
           <Button
             type="button"
@@ -755,6 +936,7 @@ function DialogForUnsaved({ blocker }: { blocker: ReturnType<typeof useBlocker> 
           >
             Keep editing
           </Button>
+
           <Button
             type="button"
             onClick={() => {
