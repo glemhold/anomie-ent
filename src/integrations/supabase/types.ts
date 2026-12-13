@@ -638,6 +638,7 @@ export type Tables<
       }
       ? R
       : never
+    : never
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
@@ -662,6 +663,7 @@ export type TablesInsert<
       }
       ? I
       : never
+    : never
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
@@ -686,6 +688,7 @@ export type TablesUpdate<
       }
       ? U
       : never
+    : never
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
@@ -716,9 +719,9 @@ export type CompositeTypes<
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
-  ? DatabaseWithoutInternals[DefaultSchema["CompositeTypes"] extends never
-      ? never
-      : PublicCompositeTypeNameOrOptions]
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
     : never
 
 export const Constants = {
