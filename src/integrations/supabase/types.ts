@@ -405,6 +405,7 @@ export type Database = {
           product_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -555,7 +556,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           id?: string
-          role?: Database["public"]["Enums"]["app_role"]
+          role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
         Update: {
@@ -637,7 +638,6 @@ export type Tables<
       }
       ? R
       : never
-    : never
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
@@ -662,7 +662,6 @@ export type TablesInsert<
       }
       ? I
       : never
-    : never
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
@@ -687,20 +686,54 @@ export type TablesUpdate<
       }
       ? U
       : never
-    : never
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends (DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"] extends never
-      ? never
-      : DefaultSchema["Enums"])
-    : never) = never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Update: infer U
-      }
-      ? U
-      : never
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
     : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchema["CompositeTypes"] extends never
+      ? never
+      : PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      app_role: ["admin", "moderator", "user"],
+      discount_type: ["percent", "fixed"],
+      order_status: ["new", "processing", "completed", "cancelled"],
+      payment_method: ["cashapp", "zelle"],
+      payment_status: [
+        "awaiting_payment",
+        "payment_confirmed",
+        "payment_rejected",
+        "refunded",
+      ],
+    },
+  },
+} as const
