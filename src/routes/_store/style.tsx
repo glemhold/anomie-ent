@@ -62,23 +62,29 @@ function StylePage() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
+
       if (raw) {
         const parsed: unknown = JSON.parse(raw);
+
         if (Array.isArray(parsed)) {
-          setSaved(parsed.filter((item): item is SavedStyle =>
-            Boolean(
-              item &&
-              typeof item.id === "string" &&
-              typeof item.name === "string" &&
-              item.outfit &&
-              typeof item.outfit === "object"
-            )
-          ));
+          setSaved(
+            parsed.filter(
+              (item): item is SavedStyle =>
+                Boolean(
+                  item &&
+                    typeof item.id === "string" &&
+                    typeof item.name === "string" &&
+                    item.outfit &&
+                    typeof item.outfit === "object",
+                ),
+            ),
+          );
         }
       }
     } catch {
       setSaved([]);
     }
+
     setStorageReady(true);
   }, []);
 
@@ -88,7 +94,11 @@ function StylePage() {
   );
 
   const selectedProducts = slots
-    .map((slot) => outfit[slot.id] ? productById.get(outfit[slot.id]!) : undefined)
+    .map((slot) =>
+      outfit[slot.id]
+        ? productById.get(outfit[slot.id]!)
+        : undefined,
+    )
     .filter((product): product is ProductFull => Boolean(product));
 
   const total = selectedProducts.reduce(
@@ -102,23 +112,31 @@ function StylePage() {
         product.name,
         product.description,
         ...(product.tags ?? []),
-      ].join(" ").toLowerCase();
+      ]
+        .join(" ")
+        .toLowerCase();
 
       if (activeSlot === "top") {
-        return /shirt|tee|hoodie|sweatshirt|tank|top|polo|jacket|sweater/.test(text);
+        return /shirt|tee|hoodie|sweatshirt|tank|top|polo|jacket|sweater/.test(
+          text,
+        );
       }
+
       if (activeSlot === "bottom") {
         return /pant|short|jean|trouser|bottom|skirt/.test(text);
       }
+
       if (activeSlot === "shoes") {
         return /shoe|sneaker|boot|footwear|slide/.test(text);
       }
+
       return /hat|cap|bag|belt|accessor|chain|beanie|sock/.test(text);
     });
   }, [products, activeSlot]);
 
   function addProduct(product: ProductFull) {
     if (isSoldOut(product)) return;
+
     setOutfit((current) => ({
       ...current,
       [activeSlot]: product.id,
@@ -143,6 +161,7 @@ function StylePage() {
     };
 
     const next = [entry, ...saved];
+
     setSaved(next);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     setStyleName("");
@@ -150,6 +169,7 @@ function StylePage() {
 
   function deleteSaved(id: string) {
     const next = saved.filter((item) => item.id !== id);
+
     setSaved(next);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   }
@@ -157,6 +177,7 @@ function StylePage() {
   function loadSaved(item: SavedStyle) {
     setOutfit(item.outfit);
     setActiveSlot("top");
+
     document.getElementById("outfit-builder")?.scrollIntoView({
       behavior: "smooth",
     });
@@ -164,25 +185,30 @@ function StylePage() {
 
   return (
     <div className="min-h-screen">
+      {/* HERO / MODEL IMAGE */}
       <section className="relative overflow-hidden bg-[#e9e5df] text-[#171717]">
         <img
-          src="/images/anomie-style-models.jpg"
+          src="/images/27498C74-032C-481B-A862-FF51AFB5084D.png"
           alt="ANOMIE STYLE models wearing the collection"
           className="h-[65vh] min-h-[420px] max-h-[760px] w-full object-cover object-center"
           onError={(event) => {
             event.currentTarget.style.display = "none";
           }}
         />
+
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent px-6 pb-8 pt-24 text-white sm:px-12">
           <p className="text-[10px] uppercase tracking-[0.4em]">
             ANOMIE_ENT / STYLE
           </p>
+
           <h1 className="mt-3 text-5xl font-light tracking-tight sm:text-7xl">
             Find your uniform.
           </h1>
+
           <p className="mt-3 max-w-md text-sm text-white/85">
             Explore the look. Build your outfit. Make it yours.
           </p>
+
           <a
             href="#outfit-builder"
             className="mt-6 inline-flex items-center gap-2 border border-white px-5 py-3 text-xs uppercase tracking-widest transition hover:bg-white hover:text-black"
@@ -192,17 +218,23 @@ function StylePage() {
         </div>
       </section>
 
+      {/* INSPIRATION */}
       <section className="mx-auto max-w-6xl px-4 py-14 sm:py-20">
         <div className="mb-8 flex items-end justify-between gap-4">
           <div>
             <p className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
               01 / Inspiration
             </p>
+
             <h2 className="mt-2 text-3xl font-light sm:text-4xl">
               The ANOMIE look
             </h2>
           </div>
-          <Link to="/shop" className="text-xs underline underline-offset-4">
+
+          <Link
+            to="/shop"
+            className="text-xs underline underline-offset-4"
+          >
             Shop the collection
           </Link>
         </div>
@@ -210,15 +242,19 @@ function StylePage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="relative overflow-hidden bg-[#e9e5df]">
             <img
-              src="/images/anomie-style-models.jpg"
+              src="/images/27498C74-032C-481B-A862-FF51AFB5084D.png"
               alt="ANOMIE outfit inspiration"
               className="aspect-[4/5] w-full object-cover"
             />
+
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-5 text-white">
               <p className="text-xs uppercase tracking-[0.25em]">
                 Everyday uniform
               </p>
-              <p className="mt-1 text-2xl font-light">Simple. Intentional.</p>
+
+              <p className="mt-1 text-2xl font-light">
+                Simple. Intentional.
+              </p>
             </div>
           </div>
 
@@ -226,13 +262,16 @@ function StylePage() {
             <p className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
               Style is personal
             </p>
+
             <h3 className="mt-4 text-3xl font-light leading-tight sm:text-5xl">
               Wear what feels like you.
             </h3>
+
             <p className="mt-5 max-w-sm text-sm leading-6 text-muted-foreground">
               Start with the pieces you like. Put them together. Create a look
               that is your own.
             </p>
+
             <a
               href="#outfit-builder"
               className="mt-8 inline-flex items-center gap-2 text-xs uppercase tracking-widest underline underline-offset-4"
@@ -243,6 +282,7 @@ function StylePage() {
         </div>
       </section>
 
+      {/* OUTFIT BUILDER */}
       <section
         id="outfit-builder"
         className="border-y bg-muted/20 px-4 py-14 sm:py-20"
@@ -251,18 +291,22 @@ function StylePage() {
           <p className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
             02 / Outfit builder
           </p>
+
           <h2 className="mt-2 text-3xl font-light sm:text-4xl">
             Put it together.
           </h2>
+
           <p className="mt-3 max-w-lg text-sm text-muted-foreground">
             Choose pieces from the current ANOMIE collection to build your
             outfit.
           </p>
 
           <div className="mt-8 grid gap-8 lg:grid-cols-[0.85fr_1.15fr]">
+            {/* SELECTED OUTFIT */}
             <div className="border bg-background p-5 sm:p-7">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-light">Your outfit</h3>
+
                 <button
                   type="button"
                   onClick={() => setOutfit(emptyOutfit)}
@@ -277,6 +321,7 @@ function StylePage() {
                   const product = outfit[slot.id]
                     ? productById.get(outfit[slot.id]!)
                     : undefined;
+
                   const image = product
                     ? sortedImages(product.product_images)[0]
                     : undefined;
@@ -306,13 +351,16 @@ function StylePage() {
                             </div>
                           )}
                         </div>
+
                         <div className="min-w-0">
                           <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
                             {slot.label}
                           </p>
+
                           <p className="mt-1 truncate text-sm">
                             {product?.name ?? "Choose a piece"}
                           </p>
+
                           {product ? (
                             <p className="mt-1 text-xs">
                               {money(effectivePrice(product))}
@@ -320,6 +368,7 @@ function StylePage() {
                           ) : null}
                         </div>
                       </button>
+
                       {product ? (
                         <button
                           type="button"
@@ -341,9 +390,13 @@ function StylePage() {
 
               <div className="mt-6 border-t pt-5">
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Outfit total</span>
+                  <span className="text-muted-foreground">
+                    Outfit total
+                  </span>
+
                   <span>{money(total)}</span>
                 </div>
+
                 <div className="mt-5 space-y-2">
                   <Input
                     value={styleName}
@@ -351,6 +404,7 @@ function StylePage() {
                     placeholder="Name your outfit (optional)"
                     maxLength={50}
                   />
+
                   <Button
                     className="w-full"
                     onClick={saveOutfit}
@@ -363,6 +417,7 @@ function StylePage() {
               </div>
             </div>
 
+            {/* PRODUCT SELECTOR */}
             <div>
               <div className="flex flex-wrap gap-2">
                 {slots.map((slot) => (
@@ -370,7 +425,9 @@ function StylePage() {
                     key={slot.id}
                     type="button"
                     size="sm"
-                    variant={activeSlot === slot.id ? "default" : "outline"}
+                    variant={
+                      activeSlot === slot.id ? "default" : "outline"
+                    }
                     onClick={() => setActiveSlot(slot.id)}
                   >
                     {slot.label}
@@ -385,6 +442,7 @@ function StylePage() {
                     {slots.find((slot) => slot.id === activeSlot)?.label}
                   </span>
                 </p>
+
                 <Link to="/shop" className="text-xs underline">
                   View shop
                 </Link>
@@ -425,6 +483,7 @@ function StylePage() {
                                 No image
                               </div>
                             )}
+
                             <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-background text-foreground">
                               {selected ? (
                                 <Check className="h-4 w-4" />
@@ -432,13 +491,18 @@ function StylePage() {
                                 <Plus className="h-4 w-4" />
                               )}
                             </span>
+
                             {soldOut ? (
                               <span className="absolute left-2 top-2 bg-background px-2 py-1 text-[9px] uppercase">
                                 Sold out
                               </span>
                             ) : null}
                           </div>
-                          <p className="mt-2 truncate text-xs">{product.name}</p>
+
+                          <p className="mt-2 truncate text-xs">
+                            {product.name}
+                          </p>
+
                           <p className="mt-1 text-xs text-muted-foreground">
                             {money(effectivePrice(product))}
                           </p>
@@ -449,11 +513,18 @@ function StylePage() {
                 </div>
               ) : (
                 <div className="mt-5 border-y py-14 text-center">
-                  <p className="text-sm">No matching products in this category.</p>
+                  <p className="text-sm">
+                    No matching products in this category.
+                  </p>
+
                   <p className="mt-2 text-xs text-muted-foreground">
                     You can still browse all products in the shop.
                   </p>
-                  <Link to="/shop" className="mt-4 inline-block text-xs underline">
+
+                  <Link
+                    to="/shop"
+                    className="mt-4 inline-block text-xs underline"
+                  >
                     Browse all products
                   </Link>
                 </div>
@@ -463,14 +534,19 @@ function StylePage() {
         </div>
       </section>
 
+      {/* SAVED STYLES */}
       <section className="mx-auto max-w-6xl px-4 py-14 sm:py-20">
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
               03 / Saved styles
             </p>
-            <h2 className="mt-2 text-3xl font-light">Your looks.</h2>
+
+            <h2 className="mt-2 text-3xl font-light">
+              Your looks.
+            </h2>
           </div>
+
           <span className="text-xs text-muted-foreground">
             {saved.length} saved
           </span>
@@ -479,7 +555,11 @@ function StylePage() {
         {!saved.length ? (
           <div className="mt-7 border-y py-12 text-center">
             <Bookmark className="mx-auto h-5 w-5 text-muted-foreground" />
-            <p className="mt-3 text-sm">Your saved outfits will appear here.</p>
+
+            <p className="mt-3 text-sm">
+              Your saved outfits will appear here.
+            </p>
+
             <p className="mt-1 text-xs text-muted-foreground">
               Build a look and save it to keep it on this device.
             </p>
@@ -493,19 +573,30 @@ function StylePage() {
                     ? productById.get(item.outfit[slot.id]!)
                     : undefined,
                 )
-                .filter((product): product is ProductFull => Boolean(product));
+                .filter(
+                  (product): product is ProductFull => Boolean(product),
+                );
 
               const firstImage = savedProducts
-                .map((product) => sortedImages(product.product_images)[0])
+                .map(
+                  (product) =>
+                    sortedImages(product.product_images)[0],
+                )
                 .find(Boolean);
 
               return (
                 <div key={item.id} className="border">
                   <div className="grid grid-cols-2 gap-1 bg-muted p-1">
                     {savedProducts.slice(0, 4).map((product) => {
-                      const image = sortedImages(product.product_images)[0];
+                      const image = sortedImages(
+                        product.product_images,
+                      )[0];
+
                       return (
-                        <div key={product.id} className="aspect-square bg-background">
+                        <div
+                          key={product.id}
+                          className="aspect-square bg-background"
+                        >
                           {image ? (
                             <img
                               src={image.url}
@@ -516,17 +607,21 @@ function StylePage() {
                         </div>
                       );
                     })}
+
                     {!firstImage ? (
                       <div className="col-span-2 flex aspect-video items-center justify-center text-xs">
                         Saved outfit
                       </div>
                     ) : null}
                   </div>
+
                   <div className="p-4">
                     <p className="text-sm">{item.name}</p>
+
                     <p className="mt-1 text-xs text-muted-foreground">
                       {savedProducts.length} pieces
                     </p>
+
                     <div className="mt-4 flex gap-2">
                       <Button
                         size="sm"
@@ -535,6 +630,7 @@ function StylePage() {
                       >
                         Edit outfit
                       </Button>
+
                       <Button
                         size="sm"
                         variant="outline"
