@@ -1,6 +1,4 @@
-
 import {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -20,7 +18,6 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SmartGarmentLayer } from "@/components/style/SmartGarmentLayer";
 
 import {
   effectivePrice,
@@ -32,12 +29,6 @@ import {
 } from "@/lib/store";
 
 import { pageHead } from "@/lib/seo";
-import {
-  getSmartFitPosition,
-  type FitCategory,
-} from "@/lib/style-smart-fit";
-
-import { useStyleModelPose } from "@/lib/use-style-model-pose";
 
 export const Route = createFileRoute("/_store/style")({
   head: () =>
