@@ -1,3 +1,4 @@
+
 export type Json =
   | string
   | number
@@ -7,8 +8,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
@@ -390,6 +389,62 @@ export type Database = {
           },
         ]
       }
+      product_style_assets: {
+        Row: {
+          category: string
+          created_at: string
+          default_height: number
+          default_rotation: number
+          default_width: number
+          default_x: number
+          default_y: number
+          enabled: boolean
+          id: string
+          image_url: string
+          model_type: string
+          product_id: string
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          default_height?: number
+          default_rotation?: number
+          default_width?: number
+          default_x?: number
+          default_y?: number
+          enabled?: boolean
+          id?: string
+          image_url: string
+          model_type: string
+          product_id: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          default_height?: number
+          default_rotation?: number
+          default_width?: number
+          default_x?: number
+          default_y?: number
+          enabled?: boolean
+          id?: string
+          image_url?: string
+          model_type?: string
+          product_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_style_assets_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_variants: {
         Row: {
           color: string
@@ -500,7 +555,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           id?: string
-          role: Database["public"]["Enums"]["app_role"]
+          role?: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
         Update: {
@@ -638,49 +693,14 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never) = never,
-> = DefaultSchemaEnumNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
-  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  EnumName extends (DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"] extends never
+      ? never
+      : DefaultSchema["Enums"])
+    : never) = never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
     : never
-
-export type CompositeTypes<
-  PublicCompositeTypeNameOrOptions extends
-    | keyof DefaultSchema["CompositeTypes"]
-    | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never) = never,
-> = PublicCompositeTypeNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
-  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-    : never
-
-export const Constants = {
-  public: {
-    Enums: {
-      app_role: ["admin", "moderator", "user"],
-      discount_type: ["percent", "fixed"],
-      order_status: ["new", "processing", "completed", "cancelled"],
-      payment_method: ["cashapp", "zelle"],
-      payment_status: [
-        "awaiting_payment",
-        "payment_confirmed",
-        "payment_rejected",
-        "refunded",
-      ],
-    },
-  },
-} as const
