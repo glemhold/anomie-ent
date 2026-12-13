@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   buildGarmentMesh,
   type PoseLandmarks,
@@ -23,89 +24,134 @@ export function SmartGarmentLayer({
   stageHeight,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const imageRef = useRef<HTMLImageElement>(null);
-  const [ready, setReady] = useState(false);
+  const [loadedImage, setLoadedImage] = useState<string | null>(null);
+  const [renderedMesh, setRenderedMesh] = useState<object | null>(null);
 
-  useEffect(() => {
-    const element = imageRef.current;
-    if (!element) return;
+  const ready = loadedImage === image;
 
-    if (element.complete && element.naturalWidth > 0) {
-      setReady(true);
-      return;
-    }
-
-    const handleLoad = () => setReady(true);
-    const handleError = () => setReady(false);
-
-    element.addEventListener("load", handleLoad);
-    element.addEventListener("error", handleError);
-
-    return () => {
-      element.removeEventListener("load", handleLoad);
-      element.removeEventListener("error", handleError);
-    };
-  }, [image]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const garmentImage = imageRef.current;
-
+  const mesh = useMemo(() => {
     if (
-      !canvas ||
-      !garmentImage ||
       !ready ||
       !landmarks ||
-      !stageWidth ||
-      !stageHeight
+      stageWidth <= 0 ||
+      stageHeight <= 0
     ) {
-      return;
+      return null;
     }
 
-    const mesh = buildGarmentMesh(
+    return buildGarmentMesh(
       category,
       landmarks,
       stageWidth,
       stageHeight,
-      garmentImage.naturalWidth,
-      garmentImage.naturalHeight,
+      1,
+      1,
     );
-
-    if (!mesh) return;
-
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(stageWidth * pixelRatio);
-    canvas.height = Math.round(stageHeight * pixelRatio);
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
-
-    const context = canvas.getContext("2d");
-    if (!context) return;
-
-    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    drawGarmentMesh(context, garmentImage, mesh);
   }, [category, landmarks, ready, stageWidth, stageHeight]);
 
-  const canMesh = Boolean(landmarks && stageWidth > 0 && stageHeight > 0);
+  useEffect(() => {
+    if (!mesh || !ready) return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const garmentImage = new Image();
+    garmentImage.crossOrigin = "anonymous";
+    garmentImage.src = image;
+
+    let cancelled = false;
+
+    const draw = () => {
+      if (cancelled) return;
+
+      if (!garmentImage.naturalWidth || !garmentImage.naturalHeight) {
+        setRenderedMesh(null);
+        return;
+      }
+
+      const actualMesh = buildGarmentMesh(
+        category,
+        landmarks!,
+        stageWidth,
+        stageHeight,
+        garmentImage.naturalWidth,
+        garmentImage.naturalHeight,
+      );
+
+      if (!actualMesh) {
+        setRenderedMesh(null);
+        return;
+      }
+
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+
+      canvas.width = Math.round(stageWidth * pixelRatio);
+      canvas.height = Math.round(stageHeight * pixelRatio);
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
+
+      const context = canvas.getContext("2d");
+
+      if (!context) {
+        setRenderedMesh(null);
+        return;
+      }
+
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      context.clearRect(0, 0, stageWidth, stageHeight);
+
+      const success = drawGarmentMesh(
+        context,
+        garmentImage,
+        actualMesh,
+      );
+
+      setRenderedMesh(success ? mesh : null);
+    };
+
+    if (garmentImage.complete) {
+      draw();
+    } else {
+      garmentImage.onload = draw;
+      garmentImage.onerror = () => setRenderedMesh(null);
+    }
+
+    return () => {
+      cancelled = true;
+      garmentImage.onload = null;
+      garmentImage.onerror = null;
+    };
+  }, [
+    image,
+    category,
+    landmarks,
+    mesh,
+    ready,
+    stageWidth,
+    stageHeight,
+  ]);
 
   return (
     <>
       <img
-        ref={imageRef}
         src={image}
         alt={name}
         draggable={false}
+        onLoad={() => setLoadedImage(image)}
+        onError={() => setLoadedImage(null)}
         className={`pointer-events-none h-full w-full object-contain ${
-          canMesh && ready ? "hidden" : ""
+          mesh && renderedMesh === mesh ? "hidden" : ""
         }`}
       />
-      {canMesh && ready && (
+
+      {mesh && (
         <canvas
           ref={canvasRef}
           aria-label={`${name} fitted to model pose`}
-          className="pointer-events-none absolute inset-0"
+          className="pointer-events-none absolute inset-0 h-full w-full"
         />
       )}
     </>
   );
 }
+
