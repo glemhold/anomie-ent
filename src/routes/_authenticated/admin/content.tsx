@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -128,6 +127,7 @@ function Content() {
   async function uploadStoreMedia(
     kind: "video" | "audio",
     file: File | undefined,
+    settingKey = `${kind}_url`,
   ) {
     if (!file) return;
 
@@ -161,7 +161,7 @@ function Content() {
 
     try {
       const asset = await uploadMedia(file, `store-${kind}`);
-      update(`${kind}_url`, asset.url);
+      update(settingKey, asset.url);
       toast.success(
         `${kind === "video" ? "Video" : "Audio"} uploaded. Preview it, then publish your changes.`,
       );
@@ -189,11 +189,16 @@ function Content() {
       "tiktok_url",
       "twitter_url",
       "video_url",
+      "intro_video_url",
       "audio_url",
     ]) {
       if (form[key] && !/^https:\/\//i.test(form[key] ?? "")) {
         setSection(
-          key === "video_url" || key === "audio_url" ? "media" : "settings",
+          key === "video_url" ||
+            key === "intro_video_url" ||
+            key === "audio_url"
+            ? "media"
+            : "settings",
         );
         setSaveError("Links must start with https://");
         return;
@@ -621,7 +626,94 @@ function Content() {
 
             {section === "media" && (
               <>
-                <h3 className="text-sm">Store video</h3>
+                <h3 className="text-sm">Website intro video</h3>
+
+                <p className="text-xs text-muted-foreground">
+                  Plays full-screen before the storefront. It starts muted
+                  because browsers may block autoplay with sound.
+                </p>
+
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form["intro_video_enabled"] === "true"}
+                    onChange={(event) =>
+                      update(
+                        "intro_video_enabled",
+                        String(event.target.checked),
+                      )
+                    }
+                  />
+                  Enable intro video
+                </label>
+
+                <Field label="Intro video URL">
+                  <Input
+                    type="url"
+                    placeholder="https://"
+                    value={form["intro_video_url"] ?? ""}
+                    onChange={(event) =>
+                      update("intro_video_url", event.target.value)
+                    }
+                  />
+                </Field>
+
+                <Field
+                  label={
+                    uploading === "video"
+                      ? "Uploading intro video…"
+                      : "Upload intro video (MP4, WebM or Ogg · max 100 MB)"
+                  }
+                >
+                  <Input
+                    type="file"
+                    accept="video/mp4,video/webm,video/ogg"
+                    disabled={Boolean(uploading)}
+                    onChange={(event) =>
+                      void uploadStoreMedia(
+                        "video",
+                        event.target.files?.[0],
+                        "intro_video_url",
+                      )
+                    }
+                  />
+                </Field>
+
+                <Field label="Intro playback">
+                  <select
+                    className="w-full border bg-background p-2"
+                    value={form["intro_video_play_mode"] ?? "once_per_session"}
+                    onChange={(event) =>
+                      update("intro_video_play_mode", event.target.value)
+                    }
+                  >
+                    <option value="once_per_session">Once per session</option>
+                    <option value="every_visit">Every visit</option>
+                  </select>
+                </Field>
+
+                {form["intro_video_url"] && (
+                  <div className="space-y-2">
+                    <video
+                      key={form["intro_video_url"]}
+                      src={form["intro_video_url"]}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="max-h-64 w-full bg-black"
+                      aria-label="Intro video preview"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => update("intro_video_url", "")}
+                    >
+                      Remove intro video
+                    </Button>
+                  </div>
+                )}
+
+                <h3 className="border-t pt-4 text-sm">Store video</h3>
 
                 <Field label="Video URL">
                   <Input
