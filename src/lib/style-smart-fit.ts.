@@ -1,0 +1,33 @@
+export type FitCategory = "Tops" | "Bottoms" | "Shoes" | "Accessories";
+export type FitModel = "male" | "female";
+
+export type SmartFitPosition = {
+  x: number;
+  y: number;
+  width: number;
+};
+
+const FIT_TEMPLATES: Record<
+  FitModel,
+  Record<FitCategory, SmartFitPosition>
+> = {
+  male: {
+    Tops: { x: 50, y: 33, width: 47 },
+    Bottoms: { x: 50, y: 66, width: 48 },
+    Shoes: { x: 50, y: 89, width: 29 },
+    Accessories: { x: 50, y: 16, width: 27 },
+  },
+  female: {
+    Tops: { x: 50, y: 33, width: 45 },
+    Bottoms: { x: 50, y: 66, width: 47 },
+    Shoes: { x: 50, y: 89, width: 28 },
+    Accessories: { x: 50, y: 16, width: 26 },
+  },
+};
+
+export function getSmartFitPosition(
+  category: FitCategory,
+  model: FitModel,
+): SmartFitPosition {
+  return { ...FIT_TEMPLATES[model][category] };
+}
