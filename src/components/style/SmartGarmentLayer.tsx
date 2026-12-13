@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
   buildGarmentMesh,
   type PoseLandmarks,
@@ -13,6 +13,7 @@ type Props = {
   landmarks: PoseLandmarks | null;
   stageWidth: number;
   stageHeight: number;
+  onRenderStateChange?: (rendered: boolean) => void;
 };
 
 export function SmartGarmentLayer({
@@ -22,64 +23,49 @@ export function SmartGarmentLayer({
   landmarks,
   stageWidth,
   stageHeight,
+  onRenderStateChange,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [loadedImage, setLoadedImage] = useState<string | null>(null);
-  const [renderedMesh, setRenderedMesh] = useState<object | null>(null);
 
-  const ready = loadedImage === image;
+  useEffect(() => {
+    let cancelled = false;
+    const canvas = canvasRef.current;
 
-  const mesh = useMemo(() => {
+    onRenderStateChange?.(false);
+
     if (
-      !ready ||
+      !canvas ||
       !landmarks ||
       stageWidth <= 0 ||
       stageHeight <= 0
     ) {
-      return null;
+      return () => {
+        cancelled = true;
+      };
     }
-
-    return buildGarmentMesh(
-      category,
-      landmarks,
-      stageWidth,
-      stageHeight,
-      1,
-      1,
-    );
-  }, [category, landmarks, ready, stageWidth, stageHeight]);
-
-  useEffect(() => {
-    if (!mesh || !ready) return;
-
-    const canvas = canvasRef.current;
-    if (!canvas) return;
 
     const garmentImage = new Image();
     garmentImage.crossOrigin = "anonymous";
-    garmentImage.src = image;
-
-    let cancelled = false;
 
     const draw = () => {
       if (cancelled) return;
 
       if (!garmentImage.naturalWidth || !garmentImage.naturalHeight) {
-        setRenderedMesh(null);
+        onRenderStateChange?.(false);
         return;
       }
 
-      const actualMesh = buildGarmentMesh(
+      const mesh = buildGarmentMesh(
         category,
-        landmarks!,
+        landmarks,
         stageWidth,
         stageHeight,
         garmentImage.naturalWidth,
         garmentImage.naturalHeight,
       );
 
-      if (!actualMesh) {
-        setRenderedMesh(null);
+      if (!mesh) {
+        onRenderStateChange?.(false);
         return;
       }
 
@@ -93,7 +79,7 @@ export function SmartGarmentLayer({
       const context = canvas.getContext("2d");
 
       if (!context) {
-        setRenderedMesh(null);
+        onRenderStateChange?.(false);
         return;
       }
 
@@ -103,17 +89,23 @@ export function SmartGarmentLayer({
       const success = drawGarmentMesh(
         context,
         garmentImage,
-        actualMesh,
+        mesh,
       );
 
-      setRenderedMesh(success ? mesh : null);
+      if (!cancelled) {
+        onRenderStateChange?.(success);
+      }
     };
 
-    if (garmentImage.complete) {
+    garmentImage.onload = draw;
+    garmentImage.onerror = () => {
+      if (!cancelled) onRenderStateChange?.(false);
+    };
+
+    garmentImage.src = image;
+
+    if (garmentImage.complete && garmentImage.naturalWidth > 0) {
       draw();
-    } else {
-      garmentImage.onload = draw;
-      garmentImage.onerror = () => setRenderedMesh(null);
     }
 
     return () => {
@@ -125,33 +117,16 @@ export function SmartGarmentLayer({
     image,
     category,
     landmarks,
-    mesh,
-    ready,
     stageWidth,
     stageHeight,
+    onRenderStateChange,
   ]);
 
   return (
-    <>
-      <img
-        src={image}
-        alt={name}
-        draggable={false}
-        onLoad={() => setLoadedImage(image)}
-        onError={() => setLoadedImage(null)}
-        className={`pointer-events-none h-full w-full object-contain ${
-          mesh && renderedMesh === mesh ? "hidden" : ""
-        }`}
-      />
-
-      {mesh && (
-        <canvas
-          ref={canvasRef}
-          aria-label={`${name} fitted to model pose`}
-          className="pointer-events-none absolute inset-0 h-full w-full"
-        />
-      )}
-    </>
+    <canvas
+      ref={canvasRef}
+      aria-label={`${name} fitted to model pose`}
+      className="pointer-events-none absolute inset-0 h-full w-full"
+    />
   );
 }
-
