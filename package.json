@@ -12,10 +12,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "postinstall": "node scripts/prepare-tryon-assets.mjs",
-    "predev": "node scripts/prepare-tryon-assets.mjs",
-    "prebuild": "node scripts/prepare-tryon-assets.mjs"
+    "test:watch": "vitest"
   },
   "overrides": {
     "rolldown": "1.2.1",
