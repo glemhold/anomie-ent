@@ -7,16 +7,18 @@ import {
 import { drawGarmentMesh } from "@/lib/style-tryon-renderer";
 
 type Props = {
+  layerId: string;
   image: string;
   name: string;
   category: "Tops" | "Bottoms";
   landmarks: PoseLandmarks | null;
   stageWidth: number;
   stageHeight: number;
-  onRenderStateChange?: (rendered: boolean) => void;
+  onRenderStateChange?: (layerId: string, rendered: boolean) => void;
 };
 
 export function SmartGarmentLayer({
+  layerId,
   image,
   name,
   category,
@@ -31,14 +33,9 @@ export function SmartGarmentLayer({
     let cancelled = false;
     const canvas = canvasRef.current;
 
-    onRenderStateChange?.(false);
+    onRenderStateChange?.(layerId, false);
 
-    if (
-      !canvas ||
-      !landmarks ||
-      stageWidth <= 0 ||
-      stageHeight <= 0
-    ) {
+    if (!canvas || !landmarks || stageWidth <= 0 || stageHeight <= 0) {
       return () => {
         cancelled = true;
       };
@@ -51,7 +48,7 @@ export function SmartGarmentLayer({
       if (cancelled) return;
 
       if (!garmentImage.naturalWidth || !garmentImage.naturalHeight) {
-        onRenderStateChange?.(false);
+        onRenderStateChange?.(layerId, false);
         return;
       }
 
@@ -65,12 +62,11 @@ export function SmartGarmentLayer({
       );
 
       if (!mesh) {
-        onRenderStateChange?.(false);
+        onRenderStateChange?.(layerId, false);
         return;
       }
 
       const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-
       canvas.width = Math.round(stageWidth * pixelRatio);
       canvas.height = Math.round(stageHeight * pixelRatio);
       canvas.style.width = "100%";
@@ -79,29 +75,24 @@ export function SmartGarmentLayer({
       const context = canvas.getContext("2d");
 
       if (!context) {
-        onRenderStateChange?.(false);
+        onRenderStateChange?.(layerId, false);
         return;
       }
 
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       context.clearRect(0, 0, stageWidth, stageHeight);
 
-      const success = drawGarmentMesh(
-        context,
-        garmentImage,
-        mesh,
-      );
+      const success = drawGarmentMesh(context, garmentImage, mesh);
 
       if (!cancelled) {
-        onRenderStateChange?.(success);
+        onRenderStateChange?.(layerId, success);
       }
     };
 
     garmentImage.onload = draw;
     garmentImage.onerror = () => {
-      if (!cancelled) onRenderStateChange?.(false);
+      if (!cancelled) onRenderStateChange?.(layerId, false);
     };
-
     garmentImage.src = image;
 
     if (garmentImage.complete && garmentImage.naturalWidth > 0) {
@@ -114,6 +105,7 @@ export function SmartGarmentLayer({
       garmentImage.onerror = null;
     };
   }, [
+    layerId,
     image,
     category,
     landmarks,
