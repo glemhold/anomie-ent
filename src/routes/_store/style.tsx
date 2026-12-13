@@ -1,6 +1,13 @@
 
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type PointerEvent,
+} from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -41,7 +48,13 @@ export const Route = createFileRoute("/_store/style")({
 });
 
 type Category = "All" | "Tops" | "Bottoms" | "Shoes" | "Accessories";
-type BlendMode = "normal" | "multiply" | "screen" | "overlay" | "darken" | "lighten";
+type BlendMode =
+  | "normal"
+  | "multiply"
+  | "screen"
+  | "overlay"
+  | "darken"
+  | "lighten";
 
 type Layer = {
   id: string;
@@ -87,9 +100,15 @@ const blendModes: BlendMode[] = [
   "lighten",
 ];
 
+function createId() {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 function normalizeLayer(layer: Partial<Layer>): Layer {
   return {
-    id: layer.id ?? crypto.randomUUID(),
+    id: layer.id ?? createId(),
     name: layer.name ?? "Clothing item",
     image: layer.image ?? "",
     source: layer.source === "Custom" ? "Custom" : "ANOMIE",
@@ -111,11 +130,15 @@ function getCategory(product: ProductFull): Category {
     product.name,
     product.description,
     ...(product.tags ?? []),
-  ].join(" ").toLowerCase();
+  ]
+    .join(" ")
+    .toLowerCase();
 
   if (/shoe|sneaker|boot|footwear|slide/.test(text)) return "Shoes";
   if (/pant|short|jean|trouser|skirt/.test(text)) return "Bottoms";
-  if (/hat|cap|bag|belt|chain|beanie|sock|accessor/.test(text)) return "Accessories";
+  if (/hat|cap|bag|belt|chain|beanie|sock|accessor/.test(text)) {
+    return "Accessories";
+  }
 
   return "Tops";
 }
@@ -162,7 +185,9 @@ function StylePage() {
 
   const [model, setModel] = useState<"male" | "female">("male");
   const [category, setCategory] = useState<Category>("All");
-  const [sourceFilter, setSourceFilter] = useState<"All" | "ANOMIE" | "Custom">("All");
+  const [sourceFilter, setSourceFilter] = useState<
+    "All" | "ANOMIE" | "Custom"
+  >("All");
 
   const [layers, setLayers] = useState<Layer[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -248,7 +273,7 @@ function StylePage() {
     cat: Category,
   ) {
     const layer = normalizeLayer({
-      id: crypto.randomUUID(),
+      id: createId(),
       name,
       image,
       source,
@@ -268,7 +293,7 @@ function StylePage() {
     addLayer(product.name, image.url, "ANOMIE", getCategory(product));
   }
 
-  function uploadCustom(event: React.ChangeEvent<HTMLInputElement>) {
+  function uploadCustom(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -290,7 +315,7 @@ function StylePage() {
       const cat = category === "All" ? "Tops" : category;
 
       const item = normalizeLayer({
-        id: crypto.randomUUID(),
+        id: createId(),
         name: file.name.replace(/\.[^/.]+$/, ""),
         image,
         source: "Custom",
@@ -309,7 +334,7 @@ function StylePage() {
   }
 
   function beginPointer(
-    event: React.PointerEvent<HTMLDivElement | HTMLButtonElement>,
+    event: PointerEvent<HTMLDivElement | HTMLButtonElement>,
     layer: Layer,
     mode: "move" | "resize",
     corner?: string,
@@ -318,7 +343,12 @@ function StylePage() {
     event.stopPropagation();
 
     setSelectedId(layer.id);
-    event.currentTarget.setPointerCapture(event.pointerId);
+
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture may be unavailable in some browsers.
+    }
 
     pointerRef.current = {
       id: layer.id,
@@ -333,13 +363,15 @@ function StylePage() {
     };
   }
 
-  function movePointer(event: React.PointerEvent<HTMLDivElement>) {
+  function movePointer(event: PointerEvent<HTMLDivElement>) {
     const pointer = pointerRef.current;
     const stage = stageRef.current;
 
     if (!pointer || !stage) return;
 
     const bounds = stage.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+
     const dx = ((event.clientX - pointer.pointerX) / bounds.width) * 100;
     const dy = ((event.clientY - pointer.pointerY) / bounds.height) * 100;
 
@@ -360,8 +392,14 @@ function StylePage() {
 
         return {
           ...layer,
-          width: Math.max(5, Math.min(100, pointer.startWidth + dx * horizontal)),
-          height: Math.max(5, Math.min(100, pointer.startHeight + dy * vertical)),
+          width: Math.max(
+            5,
+            Math.min(100, pointer.startWidth + dx * horizontal),
+          ),
+          height: Math.max(
+            5,
+            Math.min(100, pointer.startHeight + dy * vertical),
+          ),
         };
       }),
     );
@@ -404,7 +442,9 @@ function StylePage() {
   function removeSelected() {
     if (!selectedId) return;
 
-    setLayers((current) => current.filter((layer) => layer.id !== selectedId));
+    setLayers((current) =>
+      current.filter((layer) => layer.id !== selectedId),
+    );
     setSelectedId(null);
   }
 
@@ -419,12 +459,12 @@ function StylePage() {
 
     [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
 
-    const updated = ordered.map((layer, position) => ({
-      ...layer,
-      z: position + 1,
-    }));
-
-    setLayers(updated);
+    setLayers(
+      ordered.map((layer, position) => ({
+        ...layer,
+        z: position + 1,
+      })),
+    );
   }
 
   function clearOutfit() {
@@ -436,7 +476,7 @@ function StylePage() {
     if (!layers.length) return;
 
     const entry: SavedLook = {
-      id: crypto.randomUUID(),
+      id: createId(),
       name: lookName.trim() || `ANOMIE Look ${saved.length + 1}`,
       model,
       layers: [...layers],
@@ -512,7 +552,13 @@ function StylePage() {
 
         context.save();
         context.globalAlpha = layer.opacity;
-        context.globalCompositeOperation = layer.blendMode;
+
+        // Canvas uses "source-over" for the normal blend mode.
+        context.globalCompositeOperation =
+          layer.blendMode === "normal"
+            ? "source-over"
+            : layer.blendMode;
+
         context.translate(centerX, centerY);
         context.rotate((layer.rotation * Math.PI) / 180);
         context.scale(layer.flipX ? -1 : 1, 1);
@@ -620,6 +666,7 @@ function StylePage() {
                 onPointerMove={movePointer}
                 onPointerUp={stopPointer}
                 onPointerCancel={stopPointer}
+                onLostPointerCapture={stopPointer}
               >
                 <img
                   src={modelImage}
@@ -648,7 +695,10 @@ function StylePage() {
                         width: `${layer.width}%`,
                         height: `${layer.height}%`,
                         opacity: layer.opacity,
-                        mixBlendMode: layer.blendMode,
+                        mixBlendMode:
+                          layer.blendMode === "normal"
+                            ? "normal"
+                            : layer.blendMode,
                         transform: `translate(-50%, -50%) rotate(${layer.rotation}deg) scaleX(${layer.flipX ? -1 : 1})`,
                         transformOrigin: "center center",
                         zIndex: layer.z + 2,
@@ -967,7 +1017,9 @@ function StylePage() {
                                   <Plus className="h-4 w-4" />
                                 </span>
                               </div>
-                              <p className="mt-2 truncate text-xs">{product.name}</p>
+                              <p className="mt-2 truncate text-xs">
+                                {product.name}
+                              </p>
                               <p className="mt-1 text-xs text-muted-foreground">
                                 {money(effectivePrice(product))}
                               </p>
