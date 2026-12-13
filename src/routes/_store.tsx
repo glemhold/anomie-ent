@@ -5,12 +5,22 @@ import { useCart } from "@/lib/cart";
 import { useSettings } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { CartSheet } from "@/components/store/cart-sheet";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { storefrontFont } from "@/lib/store-design";
 import { StoreAudioPlayer } from "@/components/store/store-media";
 import { StoreIntro } from "@/components/store/store-intro";
 
-export const Route = createFileRoute("/_store")({ component: StoreLayout });
+export const Route = createFileRoute("/_store")({
+  component: StoreLayout,
+});
 
 function StoreLayout() {
   const { data: settings } = useSettings();
@@ -18,7 +28,10 @@ function StoreLayout() {
   const font = storefrontFont(settings ?? {});
 
   return (
-    <div className="storefront flex min-h-screen flex-col" style={{ fontFamily: font.family }}>
+    <div
+      className="storefront flex min-h-screen flex-col"
+      style={{ fontFamily: font.family }}
+    >
       <StoreIntro
         url={settings?.["intro_video_url"]}
         enabled={settings?.["intro_video_enabled"]}
@@ -35,7 +48,12 @@ function StoreLayout() {
         <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto_1fr] items-center px-4 py-3">
           <Sheet>
             <SheetTrigger asChild>
-              <Button type="button" variant="ghost" size="icon" aria-label="Open navigation menu">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Open navigation menu"
+              >
                 <Menu />
               </Button>
             </SheetTrigger>
@@ -49,20 +67,27 @@ function StoreLayout() {
               <nav aria-label="Main navigation" className="flex flex-col">
                 {([
                   ["/shop", "Shop"],
+                  ["/style", "STYLE"],
                   ["/collections", "Collections"],
                   ["/about", "About"],
                   ["/policies", "Policies"],
                   ["/contact", "Contact"],
                 ] as const).map(([to, label]) => (
                   <SheetClose asChild key={to}>
-                    <Link to={to} className="border-b py-3 text-sm hover:underline">
+                    <Link
+                      to={to}
+                      className="border-b py-3 text-sm hover:underline"
+                    >
                       {label}
                     </Link>
                   </SheetClose>
                 ))}
 
                 <SheetClose asChild>
-                  <Link to="/admin" className="border-b py-3 text-sm hover:underline">
+                  <Link
+                    to="/admin"
+                    className="border-b py-3 text-sm hover:underline"
+                  >
                     Owner panel
                   </Link>
                 </SheetClose>
@@ -70,7 +95,11 @@ function StoreLayout() {
             </SheetContent>
           </Sheet>
 
-          <Link to="/" aria-label="ANOMIE home" className="whitespace-nowrap text-center text-3xl leading-none sm:text-4xl">
+          <Link
+            to="/"
+            aria-label="ANOMIE home"
+            className="whitespace-nowrap text-center text-3xl leading-none sm:text-4xl"
+          >
             @anomie_ent
           </Link>
 
@@ -97,11 +126,24 @@ function StoreLayout() {
 
       <footer className="border-t px-4 py-10 text-center text-xs">
         <nav className="mb-6 flex flex-wrap justify-center gap-x-5 gap-y-2">
-          <Link to="/shop" className="hover:underline">Shop</Link>
-          <Link to="/about" className="hover:underline">About</Link>
-          <Link to="/contact" className="hover:underline">Contact</Link>
-          <Link to="/policies" className="hover:underline">Policies</Link>
-          <Link to="/admin" className="hover:underline">Owner panel</Link>
+          <Link to="/shop" className="hover:underline">
+            Shop
+          </Link>
+          <Link to="/style" className="hover:underline">
+            STYLE
+          </Link>
+          <Link to="/about" className="hover:underline">
+            About
+          </Link>
+          <Link to="/contact" className="hover:underline">
+            Contact
+          </Link>
+          <Link to="/policies" className="hover:underline">
+            Policies
+          </Link>
+          <Link to="/admin" className="hover:underline">
+            Owner panel
+          </Link>
         </nav>
 
         {settings?.instagram_url ? (
@@ -123,3 +165,4 @@ function StoreLayout() {
     </div>
   );
 }
+
