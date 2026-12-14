@@ -1,5 +1,3 @@
-
-
 import {
   useEffect,
   useMemo,
@@ -31,7 +29,6 @@ import {
   effectivePrice,
   isSoldOut,
   money,
-  sortedImages,
   usePublicProducts,
   type ProductFull,
 } from "@/lib/store";
@@ -62,6 +59,8 @@ type Layer = {
   image: string;
   source: "ANOMIE" | "Custom";
   category: Category;
+  productId?: string;
+  assetId?: string;
   x: number;
   y: number;
   width: number;
@@ -79,6 +78,20 @@ type SavedLook = {
   model: "male" | "female";
   layers: Layer[];
   createdAt: number;
+};
+
+type StyleAsset = {
+  id: string;
+  productId: string;
+  productName: string;
+  image: string;
+  category: Exclude<Category, "All">;
+  price: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
 };
 
 const STORAGE_KEY = "anomie_style_builder_v3";
@@ -100,6 +113,13 @@ const blendModes: BlendMode[] = [
   "lighten",
 ];
 
+const categoryMap: Record<string, Exclude<Category, "All">> = {
+  tops: "Tops",
+  bottoms: "Bottoms",
+  shoes: "Shoes",
+  accessories: "Accessories",
+};
+
 function createId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -113,6 +133,8 @@ function normalizeLayer(layer: Partial<Layer>): Layer {
     image: layer.image ?? "",
     source: layer.source === "Custom" ? "Custom" : "ANOMIE",
     category: layer.category ?? "Tops",
+    productId: layer.productId,
+    assetId: layer.assetId,
     x: Number.isFinite(layer.x) ? layer.x! : 50,
     y: Number.isFinite(layer.y) ? layer.y! : 50,
     width: Number.isFinite(layer.width) ? layer.width! : 40,
@@ -123,24 +145,6 @@ function normalizeLayer(layer: Partial<Layer>): Layer {
     blendMode: layer.blendMode ?? "normal",
     z: Number.isFinite(layer.z) ? layer.z! : 1,
   };
-}
-
-function getCategory(product: ProductFull): Category {
-  const text = [
-    product.name,
-    product.description,
-    ...(product.tags ?? []),
-  ]
-    .join(" ")
-    .toLowerCase();
-
-  if (/shoe|sneaker|boot|footwear|slide/.test(text)) return "Shoes";
-  if (/pant|short|jean|trouser|skirt/.test(text)) return "Bottoms";
-  if (/hat|cap|bag|belt|chain|beanie|sock|accessor/.test(text)) {
-    return "Accessories";
-  }
-
-  return "Tops";
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -241,12 +245,46 @@ function StylePage() {
 
   const selectedLayer = layers.find((layer) => layer.id === selectedId);
 
-  const filteredProducts = useMemo(() => {
-    return products.filter((product) => {
-      if (isSoldOut(product)) return false;
-      return category === "All" || getCategory(product) === category;
-    });
-  }, [products, category]);
+  // Read the separate Style assets saved from the Owner Panel.
+  // Only assets enabled for the currently selected model are shown.
+  const styleAssets = useMemo<StyleAsset[]>(() => {
+    const result: StyleAsset[] = [];
+
+    for (const product of products) {
+      if (isSoldOut(product)) continue;
+
+      const assets = product.product_style_assets ?? [];
+
+      for (const asset of assets) {
+        if (!asset.enabled) continue;
+        if (asset.model_type !== model) continue;
+
+        const mappedCategory = categoryMap[asset.category];
+
+        if (!mappedCategory) continue;
+
+        result.push({
+          id: asset.id,
+          productId: product.id,
+          productName: product.name,
+          image: asset.image_url,
+          category: mappedCategory,
+          price: effectivePrice(product),
+          x: Number(asset.default_x ?? 50),
+          y: Number(asset.default_y ?? 50),
+          width: Number(asset.default_width ?? 46),
+          height: Number(asset.default_height ?? 34),
+          rotation: Number(asset.default_rotation ?? 0),
+        });
+      }
+    }
+
+    return result;
+  }, [products, model]);
+
+  const filteredStyleAssets = styleAssets.filter(
+    (asset) => category === "All" || asset.category === category,
+  );
 
   const visibleCustomItems = customItems.filter(
     (item) => category === "All" || item.category === category,
@@ -266,19 +304,20 @@ function StylePage() {
     };
   }
 
-  function addLayer(
-    name: string,
-    image: string,
-    source: "ANOMIE" | "Custom",
-    cat: Category,
-  ) {
+  function addStyleAsset(asset: StyleAsset) {
     const layer = normalizeLayer({
       id: createId(),
-      name,
-      image,
-      source,
-      category: cat,
-      ...defaultPosition(cat),
+      name: asset.productName,
+      image: asset.image,
+      source: "ANOMIE",
+      category: asset.category,
+      productId: asset.productId,
+      assetId: asset.id,
+      x: asset.x,
+      y: asset.y,
+      width: asset.width,
+      height: asset.height,
+      rotation: asset.rotation,
       z: layers.length + 1,
     });
 
@@ -286,11 +325,15 @@ function StylePage() {
     setSelectedId(layer.id);
   }
 
-  function addProduct(product: ProductFull) {
-    const image = sortedImages(product.product_images)[0];
-    if (!image) return;
+  function addCustomLayer(item: Layer) {
+    const layer = normalizeLayer({
+      ...item,
+      id: createId(),
+      z: layers.length + 1,
+    });
 
-    addLayer(product.name, image.url, "ANOMIE", getCategory(product));
+    setLayers((current) => [...current, layer]);
+    setSelectedId(layer.id);
   }
 
   function uploadCustom(event: ChangeEvent<HTMLInputElement>) {
@@ -347,7 +390,7 @@ function StylePage() {
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
-      // Pointer capture may be unavailable in some browsers.
+      // Pointer capture may not be available in every browser.
     }
 
     pointerRef.current = {
@@ -552,12 +595,8 @@ function StylePage() {
 
         context.save();
         context.globalAlpha = layer.opacity;
-
-        // Canvas uses "source-over" for the normal blend mode.
         context.globalCompositeOperation =
-          layer.blendMode === "normal"
-            ? "source-over"
-            : layer.blendMode;
+          layer.blendMode === "normal" ? "source-over" : layer.blendMode;
 
         context.translate(centerX, centerY);
         context.rotate((layer.rotation * Math.PI) / 180);
@@ -580,7 +619,7 @@ function StylePage() {
       link.click();
     } catch {
       alert(
-        "Export could not finish. An image may block canvas export because of its hosting permissions. Try using a locally uploaded image or another product image.",
+        "Export could not finish. An image may block canvas export because of its hosting permissions.",
       );
     } finally {
       setExporting(false);
@@ -588,9 +627,9 @@ function StylePage() {
   }
 
   const outfitTotal = layers.reduce((sum, layer) => {
-    if (layer.source !== "ANOMIE") return sum;
+    if (layer.source !== "ANOMIE" || !layer.productId) return sum;
 
-    const product = products.find((item) => item.name === layer.name);
+    const product = products.find((item) => item.id === layer.productId);
     return sum + (product ? effectivePrice(product) : 0);
   }, 0);
 
@@ -983,50 +1022,52 @@ function StylePage() {
                 {sourceFilter !== "Custom" && (
                   <div className="mt-6">
                     <p className="mb-3 text-xs uppercase tracking-widest">
-                      ANOMIE collection
+                      ANOMIE Style collection · {model} model
                     </p>
 
                     {isLoading ? (
                       <p className="py-8 text-sm text-muted-foreground">
-                        Loading products…
+                        Loading Style assets…
                       </p>
                     ) : error ? (
                       <p className="py-8 text-sm text-destructive">
                         Products could not be loaded.
                       </p>
-                    ) : (
+                    ) : filteredStyleAssets.length ? (
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                        {filteredProducts.map((product) => {
-                          const image = sortedImages(product.product_images)[0];
-                          if (!image) return null;
-
-                          return (
-                            <button
-                              key={product.id}
-                              type="button"
-                              onClick={() => addProduct(product)}
-                              className="group text-left"
-                            >
-                              <div className="relative aspect-[3/4] overflow-hidden bg-muted">
-                                <img
-                                  src={image.url}
-                                  alt={product.name}
-                                  className="h-full w-full object-cover transition group-hover:scale-105"
-                                />
-                                <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-white text-black">
-                                  <Plus className="h-4 w-4" />
-                                </span>
-                              </div>
-                              <p className="mt-2 truncate text-xs">
-                                {product.name}
-                              </p>
-                              <p className="mt-1 text-xs text-muted-foreground">
-                                {money(effectivePrice(product))}
-                              </p>
-                            </button>
-                          );
-                        })}
+                        {filteredStyleAssets.map((asset) => (
+                          <button
+                            key={asset.id}
+                            type="button"
+                            onClick={() => addStyleAsset(asset)}
+                            className="group text-left"
+                          >
+                            <div className="relative aspect-[3/4] overflow-hidden bg-muted p-2">
+                              <img
+                                src={asset.image}
+                                alt={asset.productName}
+                                className="h-full w-full object-contain transition group-hover:scale-105"
+                              />
+                              <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-white text-black">
+                                <Plus className="h-4 w-4" />
+                              </span>
+                            </div>
+                            <p className="mt-2 truncate text-xs">
+                              {asset.productName}
+                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {money(asset.price)}
+                            </p>
+                            <p className="mt-1 text-[9px] uppercase tracking-wider text-muted-foreground">
+                              {asset.category}
+                            </p>
+                          </button>
+                        ))}
                       </div>
+                    ) : (
+                      <p className="py-6 text-xs text-muted-foreground">
+                        No enabled Style assets are available for this model and category yet. Add them in the Owner Panel product editor.
+                      </p>
                     )}
                   </div>
                 )}
@@ -1043,9 +1084,7 @@ function StylePage() {
                           <button
                             key={item.id}
                             type="button"
-                            onClick={() =>
-                              addLayer(item.name, item.image, "Custom", item.category)
-                            }
+                            onClick={() => addCustomLayer(item)}
                             className="text-left"
                           >
                             <div className="relative aspect-[3/4] bg-muted p-2">
