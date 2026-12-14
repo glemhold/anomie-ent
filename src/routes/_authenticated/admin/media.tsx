@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -416,40 +417,29 @@ function StyleAssetEditor({
   asset?: ProductStyleAsset;
   onSaved: () => void;
 }) {
-  const [imageUrl, setImageUrl] = useState(
-    asset?.image_url ?? "",
-  );
+  const { data: settings } = useSettings();
 
+  const [imageUrl, setImageUrl] = useState(asset?.image_url ?? "");
   const [category, setCategory] = useState<Category>(
     (asset?.category as Category) ?? "tops",
   );
-
-  const [enabled, setEnabled] = useState(
-    asset?.enabled ?? true,
-  );
-
-  const [x, setX] = useState(
-    Number(asset?.default_x ?? 50),
-  );
-
-  const [y, setY] = useState(
-    Number(asset?.default_y ?? 50),
-  );
-
-  const [width, setWidth] = useState(
-    Number(asset?.default_width ?? 46),
-  );
-
-  const [height, setHeight] = useState(
-    Number(asset?.default_height ?? 34),
-  );
-
+  const [enabled, setEnabled] = useState(asset?.enabled ?? true);
+  const [x, setX] = useState(Number(asset?.default_x ?? 50));
+  const [y, setY] = useState(Number(asset?.default_y ?? 50));
+  const [width, setWidth] = useState(Number(asset?.default_width ?? 46));
+  const [height, setHeight] = useState(Number(asset?.default_height ?? 34));
   const [rotation, setRotation] = useState(
     Number(asset?.default_rotation ?? 0),
   );
-
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const modelImage =
+    model === "male"
+      ? settings?.style_male_model_image ||
+        DEFAULT_STYLE_SETTINGS.style_male_model_image
+      : settings?.style_female_model_image ||
+        DEFAULT_STYLE_SETTINGS.style_female_model_image;
 
   async function uploadImage(file?: File) {
     if (!file) return;
@@ -549,20 +539,71 @@ function StyleAssetEditor({
   }
 
   return (
-    <div className="space-y-3 rounded-md border p-4">
+    <div className="space-y-4 rounded-md border p-4">
       <div className="flex items-center justify-between gap-2">
         <div>
           <h3 className="font-medium capitalize">
             {model} model
           </h3>
           <p className="text-xs text-muted-foreground">
-            Separate garment image and positioning for this model.
+            Preview and position this garment on the selected model.
           </p>
         </div>
 
         <span className="text-xs text-muted-foreground">
           {asset ? "Configured" : "Not configured"}
         </span>
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h4 className="text-sm font-medium">
+            Live model preview
+          </h4>
+          <span className="text-xs text-muted-foreground">
+            {model === "male" ? "Male model" : "Female model"}
+          </span>
+        </div>
+
+        <div
+          className="relative mx-auto w-full max-w-[320px] overflow-hidden rounded-md border"
+          style={{
+            aspectRatio: "3 / 4",
+            backgroundColor:
+              settings?.style_background_color ||
+              DEFAULT_STYLE_SETTINGS.style_background_color,
+          }}
+        >
+          <img
+            src={modelImage}
+            alt={`${model} model preview`}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+
+          {imageUrl.trim() ? (
+            <img
+              src={imageUrl}
+              alt={`${product.name} garment preview`}
+              className="pointer-events-none absolute object-contain"
+              style={{
+                left: `${x}%`,
+                top: `${y}%`,
+                width: `${width}%`,
+                height: `${height}%`,
+                transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
+              }}
+            />
+          ) : (
+            <div className="absolute inset-x-3 bottom-3 rounded-md bg-background/90 p-3 text-center text-xs text-muted-foreground">
+              Upload a garment image to preview it on the model.
+            </div>
+          )}
+        </div>
+
+        <p className="text-center text-xs text-muted-foreground">
+          Preview updates as you change position, size, or rotation.
+          Transparent PNG images work best.
+        </p>
       </div>
 
       {imageUrl ? (
