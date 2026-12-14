@@ -1,4 +1,3 @@
-
 import {
   useEffect,
   useMemo,
@@ -458,7 +457,7 @@ function StylePage() {
       startY: layer.y,
       startWidth: layer.width,
       startHeight: layer.height,
-    };
+          };
   }
 
   function movePointer(event: PointerEvent<HTMLDivElement>) {
@@ -694,10 +693,25 @@ function StylePage() {
         context.restore();
       }
 
+      // Export as a PNG Blob for more reliable mobile downloads.
+      const pngBlob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error("PNG image could not be created."));
+        }, "image/png");
+      });
+
+      const downloadUrl = URL.createObjectURL(pngBlob);
       const link = document.createElement("a");
+      link.href = downloadUrl;
       link.download = "anomie-outfit.png";
-      link.href = canvas.toDataURL("image/png");
+      link.style.display = "none";
+      document.body.appendChild(link);
       link.click();
+      link.remove();
+
+      // Delay cleanup so mobile browsers can begin the download.
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 60000);
     } catch {
       alert(
         "Export could not finish. An image may block canvas export because of its hosting permissions.",
@@ -805,7 +819,7 @@ function StylePage() {
                       }
                       onClick={() => setSelectedId(layer.id)}
                       className={`absolute select-none ${
-                        selectedId === layer.id
+                        selectedId === layer.id && !layer.locked
                           ? "outline outline-2 outline-black outline-offset-2"
                           : ""
                       }`}
@@ -903,7 +917,7 @@ function StylePage() {
                         <>
                           <Lock className="mr-1 inline h-3 w-3" />
                           Locked. Unlock to move, resize, or rotate.
-                        </>
+                                                  </>}
                       ) : (
                         <>
                           <Move className="mr-1 inline h-3 w-3" />
