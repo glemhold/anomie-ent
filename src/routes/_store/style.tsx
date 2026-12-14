@@ -921,7 +921,7 @@ function StylePage() {
                         <>
                           <Lock className="mr-1 inline h-3 w-3" />
                           Locked. Unlock to move, resize, or rotate.
-                                                  </>}
+                                                  </>
                       ) : (
                         <>
                           <Move className="mr-1 inline h-3 w-3" />
