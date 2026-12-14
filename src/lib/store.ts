@@ -1,4 +1,5 @@
 
+
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -10,6 +11,7 @@ export type Tables<T extends keyof Database["public"]["Tables"]> =
 export type Product = Tables<"products">;
 export type Variant = Tables<"product_variants">;
 export type ProductImage = Tables<"product_images">;
+export type ProductStyleAsset = Tables<"product_style_assets">;
 export type Collection = Tables<"collections">;
 export type Order = Tables<"orders">;
 export type OrderItem = Tables<"order_items">;
@@ -18,10 +20,11 @@ export type Discount = Tables<"discounts">;
 export type ProductFull = Product & {
   product_images: ProductImage[];
   product_variants: Variant[];
+  product_style_assets: ProductStyleAsset[];
 };
 
 export const PRODUCT_SELECT =
-  "*, product_images(*), product_variants(*)";
+  "*, product_images(*), product_variants(*), product_style_assets(*)";
 
 export const money = (n: number | string | null | undefined) =>
   `$${Number(n ?? 0).toFixed(2)} USD`;
@@ -35,6 +38,11 @@ export const sortedImages = (imgs: ProductImage[]) =>
     (a, b) =>
       Number(b.is_primary) - Number(a.is_primary) ||
       a.position - b.position
+  );
+
+export const sortedStyleAssets = (assets: ProductStyleAsset[]) =>
+  [...(assets ?? [])].sort(
+    (a, b) => a.created_at.localeCompare(b.created_at)
   );
 
 export function mediaKind(
@@ -152,8 +160,8 @@ export function useSettings() {
 }
 
 /**
- * Loads only published products for the customer storefront.
- * Newly published products appear after the next refresh.
+ * Loads published products and their related images,
+ * variants, and enabled Style assets.
  */
 export function usePublicProducts() {
   return useQuery({
