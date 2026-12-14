@@ -531,18 +531,19 @@ function StylePage() {
   }
 
   function toggleLayerLock(layerId: string) {
-    pointerRef.current = null;
+  pointerRef.current = null;
 
-    setLayers((current) =>
-      current.map((layer) =>
-        layer.id === layerId
-          ? { ...layer, locked: !layer.locked }
-          : layer,
-      ),
-    );
+  setLayers((current) =>
+    current.map((layer) =>
+      layer.id === layerId
+        ? { ...layer, locked: !layer.locked }
+        : layer,
+    ),
+  );
 
-    setSelectedId(layerId);
-  }
+  // Deselect after locking or unlocking.
+  setSelectedId(null);
+}
 
   function resetSelected() {
     if (!selectedLayer || selectedLayer.locked) return;
