@@ -96,7 +96,7 @@ type StyleAsset = {
   rotation: number;
 };
 
-const STORAGE_KEY = "anomie_style_builder_v3";
+const STORAGE_KEY = "anomie_style_builder_v2";
 
 const categories: Category[] = [
   "All",
