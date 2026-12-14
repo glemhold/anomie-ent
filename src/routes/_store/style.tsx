@@ -327,19 +327,8 @@ function StylePage() {
     };
   }
 
+  
   async function addStyleAsset(asset: StyleAsset) {
-    let initialSize = {
-      width: asset.width,
-      height: asset.height,
-    };
-
-    try {
-      const image = await loadImage(asset.image);
-      initialSize = naturalImageSize(image);
-    } catch {
-      // If image metadata cannot load, use the Owner Panel dimensions.
-    }
-
     const layer = normalizeLayer({
       id: createId(),
       name: asset.productName,
@@ -350,8 +339,8 @@ function StylePage() {
       assetId: asset.id,
       x: asset.x,
       y: asset.y,
-      width: initialSize.width,
-      height: initialSize.height,
+      width: asset.width,
+      height: asset.height,
       rotation: asset.rotation,
       locked: false,
       z: layers.length + 1,
@@ -360,6 +349,7 @@ function StylePage() {
     setLayers((current) => [...current, layer]);
     setSelectedId(layer.id);
   }
+
 
   function addCustomLayer(item: Layer) {
     const layer = normalizeLayer({
