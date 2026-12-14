@@ -1131,20 +1131,15 @@ function StylePage() {
                   ))}
                 </div>
 
-                <label className="mt-5 flex cursor-pointer items-center justify-center gap-2 border border-dashed p-4 text-xs transition hover:bg-muted">
-                  <Upload className="h-4 w-4" />
-                  Upload custom clothing image
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={uploadCustom}
-                  />
-                </label>
-
-                <p className="mt-2 text-[10px] text-muted-foreground">
-                  Transparent PNG images work best for clothing overlays.
-                </p>
+                <div className="mt-5 border border-dashed p-4 text-center">
+  <p className="text-xs font-medium tracking-wide">
+    ANOMIE APPROVED COLLECTION
+  </p>
+  <p className="mt-2 text-[10px] text-muted-foreground">
+    All clothing and accessories are curated by ANOMIE.
+    New pieces are added through the official Style Manager.
+  </p>
+</div>
 
                 {sourceFilter !== "Custom" && (
                   <div className="mt-6">
