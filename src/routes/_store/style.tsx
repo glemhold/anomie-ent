@@ -530,20 +530,23 @@ function StylePage() {
     );
   }
 
-  function toggleLayerLock(layerId: string) {
-  pointerRef.current = null;
+    function toggleLayerLock(layerId: string) {
+    pointerRef.current = null;
 
-  setLayers((current) =>
-    current.map((layer) =>
-      layer.id === layerId
-        ? { ...layer, locked: !layer.locked }
-        : layer,
-    ),
-  );
+    const currentlyLocked =
+      layers.find((layer) => layer.id === layerId)?.locked ?? false;
 
-  // Deselect after locking or unlocking.
-  setSelectedId(null);
-}
+    setLayers((current) =>
+      current.map((layer) =>
+        layer.id === layerId
+          ? { ...layer, locked: !layer.locked }
+          : layer,
+      ),
+    );
+
+    // Locking deselects the item. Unlocking keeps it selected.
+    setSelectedId(currentlyLocked ? layerId : null);
+  }
 
   function resetSelected() {
     if (!selectedLayer || selectedLayer.locked) return;
