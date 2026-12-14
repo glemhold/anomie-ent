@@ -1,9 +1,9 @@
+
 import {
   useEffect,
   useMemo,
   useRef,
   useState,
-  type ChangeEvent,
   type PointerEvent,
 } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -12,7 +12,6 @@ import {
   Bookmark,
   Plus,
   Trash2,
-  Upload,
   Move,
   RotateCcw,
   RotateCw,
@@ -98,7 +97,6 @@ type StyleAsset = {
 };
 
 const STORAGE_KEY = "anomie_style_builder_v3";
-const STAGE_ASPECT = 9 / 16;
 
 const categories: Category[] = [
   "All",
@@ -166,24 +164,6 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function naturalImageSize(image: HTMLImageElement) {
-  const ratio =
-    image.naturalWidth > 0 && image.naturalHeight > 0
-      ? image.naturalWidth / image.naturalHeight
-      : image.width / image.height;
-
-  if (!Number.isFinite(ratio) || ratio <= 0) {
-    return { width: 46, height: 34 };
-  }
-
-  // Fit the original image proportions inside the model stage.
-  // The item remains resizable after it has been added.
-  const width = Math.min(88, (72 * ratio) / STAGE_ASPECT);
-  const height = (width * STAGE_ASPECT) / ratio;
-
-  return { width, height };
-}
-
 function drawCover(
   context: CanvasRenderingContext2D,
   image: HTMLImageElement,
@@ -212,13 +192,8 @@ function StylePage() {
 
   const [model, setModel] = useState<"male" | "female">("male");
   const [category, setCategory] = useState<Category>("All");
-  const [sourceFilter, setSourceFilter] = useState<
-    "All" | "ANOMIE" | "Custom"
-  >("All");
-
   const [layers, setLayers] = useState<Layer[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [customItems, setCustomItems] = useState<Layer[]>([]);
   const [saved, setSaved] = useState<SavedLook[]>([]);
   const [lookName, setLookName] = useState("");
   const [storageReady, setStorageReady] = useState(false);
@@ -309,10 +284,6 @@ function StylePage() {
     (asset) => category === "All" || asset.category === category,
   );
 
-  const visibleCustomItems = customItems.filter(
-    (item) => category === "All" || item.category === category,
-  );
-
   function defaultPosition(cat: Category) {
     if (cat === "All") {
       return { x: 50, y: 50, width: 40, height: 30, rotation: 0 };
@@ -327,8 +298,7 @@ function StylePage() {
     };
   }
 
-  
-  async function addStyleAsset(asset: StyleAsset) {
+  function addStyleAsset(asset: StyleAsset) {
     const layer = normalizeLayer({
       id: createId(),
       name: asset.productName,
@@ -348,73 +318,6 @@ function StylePage() {
 
     setLayers((current) => [...current, layer]);
     setSelectedId(layer.id);
-  }
-
-
-  function addCustomLayer(item: Layer) {
-    const layer = normalizeLayer({
-      ...item,
-      id: createId(),
-      locked: false,
-      z: layers.length + 1,
-    });
-
-    setLayers((current) => [...current, layer]);
-    setSelectedId(layer.id);
-  }
-
-  function uploadCustom(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      alert("Please upload an image file.");
-      return;
-    }
-
-    if (file.size > 8 * 1024 * 1024) {
-      alert("Please use an image smaller than 8 MB.");
-      event.target.value = "";
-      return;
-    }
-
-    const reader = new FileReader();
-
-    reader.onload = async () => {
-      const imageSource = String(reader.result);
-      const cat = category === "All" ? "Tops" : category;
-
-      let initialSize = defaultPosition(cat);
-
-      try {
-        const image = await loadImage(imageSource);
-        const naturalSize = naturalImageSize(image);
-        initialSize = {
-          ...initialSize,
-          ...naturalSize,
-        };
-      } catch {
-        // Keep the normal category size if image metadata is unavailable.
-      }
-
-      const item = normalizeLayer({
-        id: createId(),
-        name: file.name.replace(/\.[^/.]+$/, ""),
-        image: imageSource,
-        source: "Custom",
-        category: cat,
-        ...initialSize,
-        locked: false,
-        z: layers.length + 1,
-      });
-
-      setCustomItems((current) => [...current, item]);
-      setLayers((current) => [...current, item]);
-      setSelectedId(item.id);
-    };
-
-    reader.readAsDataURL(file);
-    event.target.value = "";
   }
 
   function beginPointer(
@@ -447,7 +350,7 @@ function StylePage() {
       startY: layer.y,
       startWidth: layer.width,
       startHeight: layer.height,
-          };
+    };
   }
 
   function movePointer(event: PointerEvent<HTMLDivElement>) {
@@ -520,7 +423,7 @@ function StylePage() {
     );
   }
 
-    function toggleLayerLock(layerId: string) {
+  function toggleLayerLock(layerId: string) {
     pointerRef.current = null;
 
     const currentlyLocked =
@@ -734,7 +637,7 @@ function StylePage() {
         </h1>
 
         <p className="mt-4 max-w-lg text-sm text-white/70">
-          Build your own look using ANOMIE models, ANOMIE pieces, and your own clothing.
+          Build your own look using ANOMIE models and the official ANOMIE collection.
         </p>
 
         <a
@@ -911,7 +814,7 @@ function StylePage() {
                         <>
                           <Lock className="mr-1 inline h-3 w-3" />
                           Locked. Unlock to move, resize, or rotate.
-                                                  </>
+                        </>
                       ) : (
                         <>
                           <Move className="mr-1 inline h-3 w-3" />
@@ -1105,19 +1008,6 @@ function StylePage() {
                   </span>
                 </div>
 
-                <div className="mt-5 flex flex-wrap gap-2">
-                  {(["All", "ANOMIE", "Custom"] as const).map((source) => (
-                    <Button
-                      key={source}
-                      size="sm"
-                      variant={sourceFilter === source ? "default" : "outline"}
-                      onClick={() => setSourceFilter(source)}
-                    >
-                      {source}
-                    </Button>
-                  ))}
-                </div>
-
                 <div className="mt-3 flex flex-wrap gap-2">
                   {categories.map((item) => (
                     <Button
@@ -1132,69 +1022,66 @@ function StylePage() {
                 </div>
 
                 <div className="mt-5 border border-dashed p-4 text-center">
-  <p className="text-xs font-medium tracking-wide">
-    ANOMIE APPROVED COLLECTION
-  </p>
-  <p className="mt-2 text-[10px] text-muted-foreground">
-    All clothing and accessories are curated by ANOMIE.
-    New pieces are added through the official Style Manager.
-  </p>
-</div>
+                  <p className="text-xs font-medium tracking-wide">
+                    ANOMIE APPROVED COLLECTION
+                  </p>
+                  <p className="mt-2 text-[10px] text-muted-foreground">
+                    All clothing and accessories are curated by ANOMIE.
+                    New pieces are added through the official Style Manager.
+                  </p>
+                </div>
 
-                {sourceFilter !== "Custom" && (
-                  <div className="mt-6">
-                    <p className="mb-3 text-xs uppercase tracking-widest">
-                      ANOMIE Style collection · {model} model
+                <div className="mt-6">
+                  <p className="mb-3 text-xs uppercase tracking-widest">
+                    ANOMIE Style collection · {model} model
+                  </p>
+
+                  {isLoading ? (
+                    <p className="py-8 text-sm text-muted-foreground">
+                      Loading Style assets…
                     </p>
-
-                    {isLoading ? (
-                      <p className="py-8 text-sm text-muted-foreground">
-                        Loading Style assets…
-                      </p>
-                    ) : error ? (
-                      <p className="py-8 text-sm text-destructive">
-                        Products could not be loaded.
-                      </p>
-                    ) : filteredStyleAssets.length ? (
-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                        {filteredStyleAssets.map((asset) => (
-                          <button
-                            key={asset.id}
-                            type="button"
-                            onClick={() => addStyleAsset(asset)}
-                            className="group text-left"
-                          >
-                            <div className="relative aspect-[3/4] overflow-hidden bg-muted p-2">
-                              <img
-                                src={asset.image}
-                                alt={asset.productName}
-                                className="h-full w-full object-contain transition group-hover:scale-105"
-                              />
-                              <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-white text-black">
-                                <Plus className="h-4 w-4" />
-                              </span>
-                            </div>
-                            <p className="mt-2 truncate text-xs">
-                              {asset.productName}
-                            </p>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {money(asset.price)}
-                            </p>
-                            <p className="mt-1 text-[9px] uppercase tracking-wider text-muted-foreground">
-                              {asset.category}
-                            </p>
-                          </button>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="py-6 text-xs text-muted-foreground">
-                        No enabled Style assets are available for this model and category yet. Add them in the Owner Panel product editor.
-                      </p>
-                    )}
-                  </div>
-                )}
-
- }
+                  ) : error ? (
+                    <p className="py-8 text-sm text-destructive">
+                      Products could not be loaded.
+                    </p>
+                  ) : filteredStyleAssets.length ? (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                      {filteredStyleAssets.map((asset) => (
+                        <button
+                          key={asset.id}
+                          type="button"
+                          onClick={() => addStyleAsset(asset)}
+                          className="group text-left"
+                        >
+                          <div className="relative aspect-[3/4] overflow-hidden bg-muted p-2">
+                            <img
+                              src={asset.image}
+                              alt={asset.productName}
+                              className="h-full w-full object-contain transition group-hover:scale-105"
+                            />
+                            <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-white text-black">
+                              <Plus className="h-4 w-4" />
+                            </span>
+                          </div>
+                          <p className="mt-2 truncate text-xs">
+                            {asset.productName}
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {money(asset.price)}
+                          </p>
+                          <p className="mt-1 text-[9px] uppercase tracking-wider text-muted-foreground">
+                            {asset.category}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="py-6 text-xs text-muted-foreground">
+                      No enabled Style assets are available for this model and
+                      category yet. Add them in the Owner Panel product editor.
+                    </p>
+                  )}
+                </div>
               </div>
 
               <div className="mt-5 border p-4">
@@ -1206,7 +1093,7 @@ function StylePage() {
                 </div>
 
                 <p className="mt-1 text-[10px] text-muted-foreground">
-                  Custom clothing is not included in this product total.
+                  Your total reflects the ANOMIE pieces in your outfit.
                 </p>
 
                 <div className="mt-4 space-y-2">
