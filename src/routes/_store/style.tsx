@@ -1,4 +1,3 @@
-
 import {
   useEffect,
   useMemo,
@@ -31,6 +30,7 @@ import {
   isSoldOut,
   money,
   usePublicProducts,
+  useSettings,
 } from "@/lib/store";
 
 import { pageHead } from "@/lib/seo";
@@ -44,7 +44,12 @@ export const Route = createFileRoute("/_store/style")({
   component: StylePage,
 });
 
-type Category = "All" | "Tops" | "Bottoms" | "Shoes" | "Accessories";
+type Category =
+  | "All"
+  | "Tops"
+  | "Bottoms"
+  | "Shoes"
+  | "Accessories";
 
 type BlendMode =
   | "normal"
@@ -98,6 +103,19 @@ type StyleAsset = {
 
 const STORAGE_KEY = "anomie_style_builder_v2";
 
+const DEFAULT_SETTINGS = {
+  style_male_model_image: "/images/IMG_5319.jpeg",
+  style_female_model_image: "/images/IMG_5320.jpeg",
+  style_background_color: "#e9e5df",
+  style_accent_color: "#171717",
+  style_heading: "Your style. Your rules.",
+  style_intro:
+    "Build your own look using ANOMIE models and the official ANOMIE collection.",
+  style_library_heading: "ANOMIE APPROVED COLLECTION",
+  style_library_copy:
+    "All clothing and accessories are curated by ANOMIE. New pieces are added through the official Style Manager.",
+};
+
 const categories: Category[] = [
   "All",
   "Tops",
@@ -115,7 +133,10 @@ const blendModes: BlendMode[] = [
   "lighten",
 ];
 
-const categoryMap: Record<string, Exclude<Category, "All">> = {
+const categoryMap: Record<
+  string,
+  Exclude<Category, "All">
+> = {
   tops: "Tops",
   bottoms: "Bottoms",
   shoes: "Shoes",
@@ -159,7 +180,9 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     }
 
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("Image could not be loaded."));
+    image.onerror = () =>
+      reject(new Error("Image could not be loaded."));
+
     image.src = src;
   });
 }
@@ -170,7 +193,11 @@ function drawCover(
   width: number,
   height: number,
 ) {
-  const scale = Math.max(width / image.width, height / image.height);
+  const scale = Math.max(
+    width / image.width,
+    height / image.height,
+  );
+
   const drawWidth = image.width * scale;
   const drawHeight = image.height * scale;
 
@@ -189,6 +216,10 @@ function StylePage() {
     isLoading,
     error,
   } = usePublicProducts();
+
+  const {
+    data: settings,
+  } = useSettings();
 
   const [model, setModel] = useState<"male" | "female">("male");
   const [category, setCategory] = useState<Category>("All");
@@ -213,10 +244,19 @@ function StylePage() {
     startHeight: number;
   } | null>(null);
 
+  const styleSettings = {
+    ...DEFAULT_SETTINGS,
+    ...(settings ?? {}),
+  };
+
   const modelImage =
     model === "male"
-      ? "/images/IMG_5319.jpeg"
-      : "/images/IMG_5320.jpeg";
+      ? styleSettings.style_male_model_image
+      : styleSettings.style_female_model_image;
+
+  const selectedLayer = layers.find(
+    (layer) => layer.id === selectedId,
+  );
 
   useEffect(() => {
     try {
@@ -241,10 +281,6 @@ function StylePage() {
     setStorageReady(true);
   }, []);
 
-  const selectedLayer = layers.find((layer) => layer.id === selectedId);
-
-  // Read the separate Style assets saved from the Owner Panel.
-  // Only assets enabled for the currently selected model are shown.
   const styleAssets = useMemo<StyleAsset[]>(() => {
     const result: StyleAsset[] = [];
 
@@ -281,12 +317,19 @@ function StylePage() {
   }, [products, model]);
 
   const filteredStyleAssets = styleAssets.filter(
-    (asset) => category === "All" || asset.category === category,
+    (asset) =>
+      category === "All" || asset.category === category,
   );
 
   function defaultPosition(cat: Category) {
     if (cat === "All") {
-      return { x: 50, y: 50, width: 40, height: 30, rotation: 0 };
+      return {
+        x: 50,
+        y: 50,
+        width: 40,
+        height: 30,
+        rotation: 0,
+      };
     }
 
     return {
@@ -331,7 +374,6 @@ function StylePage() {
 
     setSelectedId(layer.id);
 
-    // A locked item can still be selected, but cannot be moved or resized.
     if (layer.locked) return;
 
     try {
@@ -360,35 +402,56 @@ function StylePage() {
     if (!pointer || !stage) return;
 
     const bounds = stage.getBoundingClientRect();
+
     if (!bounds.width || !bounds.height) return;
 
-    const dx = ((event.clientX - pointer.pointerX) / bounds.width) * 100;
-    const dy = ((event.clientY - pointer.pointerY) / bounds.height) * 100;
+    const dx =
+      ((event.clientX - pointer.pointerX) / bounds.width) * 100;
+
+    const dy =
+      ((event.clientY - pointer.pointerY) / bounds.height) * 100;
 
     setLayers((current) =>
       current.map((layer) => {
-        if (layer.id !== pointer.id || layer.locked) return layer;
+        if (layer.id !== pointer.id || layer.locked) {
+          return layer;
+        }
 
         if (pointer.mode === "move") {
           return {
             ...layer,
-            x: Math.max(0, Math.min(100, pointer.startX + dx)),
-            y: Math.max(0, Math.min(100, pointer.startY + dy)),
+            x: Math.max(
+              0,
+              Math.min(100, pointer.startX + dx),
+            ),
+            y: Math.max(
+              0,
+              Math.min(100, pointer.startY + dy),
+            ),
           };
         }
 
-        const horizontal = pointer.corner?.includes("right") ? 1 : -1;
-        const vertical = pointer.corner?.includes("bottom") ? 1 : -1;
+        const horizontal =
+          pointer.corner?.includes("right") ? 1 : -1;
+
+        const vertical =
+          pointer.corner?.includes("bottom") ? 1 : -1;
 
         return {
           ...layer,
           width: Math.max(
             5,
-            Math.min(100, pointer.startWidth + dx * horizontal),
+            Math.min(
+              100,
+              pointer.startWidth + dx * horizontal,
+            ),
           ),
           height: Math.max(
             5,
-            Math.min(100, pointer.startHeight + dy * vertical),
+            Math.min(
+              100,
+              pointer.startHeight + dy * vertical,
+            ),
           ),
         };
       }),
@@ -399,7 +462,10 @@ function StylePage() {
     pointerRef.current = null;
   }
 
-  function updateSelected(property: keyof Layer, value: unknown) {
+  function updateSelected(
+    property: keyof Layer,
+    value: unknown,
+  ) {
     if (!selectedId) return;
 
     const geometryProperties: (keyof Layer)[] = [
@@ -414,11 +480,17 @@ function StylePage() {
       current.map((layer) => {
         if (layer.id !== selectedId) return layer;
 
-        if (layer.locked && geometryProperties.includes(property)) {
+        if (
+          layer.locked &&
+          geometryProperties.includes(property)
+        ) {
           return layer;
         }
 
-        return { ...layer, [property]: value };
+        return {
+          ...layer,
+          [property]: value,
+        };
       }),
     );
   }
@@ -427,7 +499,8 @@ function StylePage() {
     pointerRef.current = null;
 
     const currentlyLocked =
-      layers.find((layer) => layer.id === layerId)?.locked ?? false;
+      layers.find((layer) => layer.id === layerId)?.locked ??
+      false;
 
     setLayers((current) =>
       current.map((layer) =>
@@ -437,7 +510,6 @@ function StylePage() {
       ),
     );
 
-    // Locking deselects the item. Unlocking keeps it selected.
     setSelectedId(currentlyLocked ? layerId : null);
   }
 
@@ -465,19 +537,36 @@ function StylePage() {
     setLayers((current) =>
       current.filter((layer) => layer.id !== selectedId),
     );
+
     setSelectedId(null);
   }
 
   function moveLayer(direction: "up" | "down") {
     if (!selectedId) return;
 
-    const ordered = [...layers].sort((a, b) => a.z - b.z);
-    const index = ordered.findIndex((layer) => layer.id === selectedId);
-    const target = direction === "up" ? index + 1 : index - 1;
+    const ordered = [...layers].sort(
+      (a, b) => a.z - b.z,
+    );
 
-    if (index < 0 || target < 0 || target >= ordered.length) return;
+    const index = ordered.findIndex(
+      (layer) => layer.id === selectedId,
+    );
 
-    [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+    const target =
+      direction === "up" ? index + 1 : index - 1;
+
+    if (
+      index < 0 ||
+      target < 0 ||
+      target >= ordered.length
+    ) {
+      return;
+    }
+
+    [ordered[index], ordered[target]] = [
+      ordered[target],
+      ordered[index],
+    ];
 
     setLayers(
       ordered.map((layer, position) => ({
@@ -497,7 +586,9 @@ function StylePage() {
 
     const entry: SavedLook = {
       id: createId(),
-      name: lookName.trim() || `ANOMIE Look ${saved.length + 1}`,
+      name:
+        lookName.trim() ||
+        `ANOMIE Look ${saved.length + 1}`,
       model,
       layers: [...layers],
       createdAt: Date.now(),
@@ -506,17 +597,25 @@ function StylePage() {
     const next = [entry, ...saved];
 
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(next),
+      );
+
       setSaved(next);
       setLookName("");
     } catch {
-      alert("This outfit is too large to save. Try smaller image files.");
+      alert(
+        "This outfit is too large to save. Try smaller image files.",
+      );
     }
   }
 
   function loadLook(item: SavedLook) {
     setModel(item.model);
-    setLayers((item.layers ?? []).map(normalizeLayer));
+    setLayers(
+      (item.layers ?? []).map(normalizeLayer),
+    );
     setSelectedId(null);
 
     document
@@ -525,10 +624,16 @@ function StylePage() {
   }
 
   function deleteLook(id: string) {
-    const next = saved.filter((item) => item.id !== id);
+    const next = saved.filter(
+      (item) => item.id !== id,
+    );
 
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(next),
+      );
+
       setSaved(next);
     } catch {
       alert("Could not update saved outfits on this device.");
@@ -544,23 +649,50 @@ function StylePage() {
       const canvas = document.createElement("canvas");
       const context = canvas.getContext("2d");
 
-      if (!context) throw new Error("Canvas is unavailable.");
+      if (!context) {
+        throw new Error("Canvas is unavailable.");
+      }
 
       canvas.width = 900;
       canvas.height = 1600;
 
       const baseImage = await loadImage(modelImage);
-      drawCover(context, baseImage, canvas.width, canvas.height);
 
-      const orderedLayers = [...layers].sort((a, b) => a.z - b.z);
+      context.fillStyle =
+        styleSettings.style_background_color;
+
+      context.fillRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+
+      drawCover(
+        context,
+        baseImage,
+        canvas.width,
+        canvas.height,
+      );
+
+      const orderedLayers = [...layers].sort(
+        (a, b) => a.z - b.z,
+      );
 
       for (const layer of orderedLayers) {
         const image = await loadImage(layer.image);
 
-        const centerX = (layer.x / 100) * canvas.width;
-        const centerY = (layer.y / 100) * canvas.height;
-        const boxWidth = (layer.width / 100) * canvas.width;
-        const boxHeight = (layer.height / 100) * canvas.height;
+        const centerX =
+          (layer.x / 100) * canvas.width;
+
+        const centerY =
+          (layer.y / 100) * canvas.height;
+
+        const boxWidth =
+          (layer.width / 100) * canvas.width;
+
+        const boxHeight =
+          (layer.height / 100) * canvas.height;
 
         const scale = Math.min(
           boxWidth / image.width,
@@ -571,13 +703,24 @@ function StylePage() {
         const drawHeight = image.height * scale;
 
         context.save();
+
         context.globalAlpha = layer.opacity;
+
         context.globalCompositeOperation =
-          layer.blendMode === "normal" ? "source-over" : layer.blendMode;
+          layer.blendMode === "normal"
+            ? "source-over"
+            : layer.blendMode;
 
         context.translate(centerX, centerY);
-        context.rotate((layer.rotation * Math.PI) / 180);
-        context.scale(layer.flipX ? -1 : 1, 1);
+
+        context.rotate(
+          (layer.rotation * Math.PI) / 180,
+        );
+
+        context.scale(
+          layer.flipX ? -1 : 1,
+          1,
+        );
 
         context.drawImage(
           image,
@@ -590,25 +733,37 @@ function StylePage() {
         context.restore();
       }
 
-      // Export as a PNG Blob for more reliable mobile downloads.
-      const pngBlob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((blob) => {
-          if (blob) resolve(blob);
-          else reject(new Error("PNG image could not be created."));
-        }, "image/png");
-      });
+      const pngBlob = await new Promise<Blob>(
+        (resolve, reject) => {
+          canvas.toBlob((blob) => {
+            if (blob) {
+              resolve(blob);
+            } else {
+              reject(
+                new Error("PNG image could not be created."),
+              );
+            }
+          }, "image/png");
+        },
+      );
 
-      const downloadUrl = URL.createObjectURL(pngBlob);
+      const downloadUrl =
+        URL.createObjectURL(pngBlob);
+
       const link = document.createElement("a");
+
       link.href = downloadUrl;
       link.download = "anomie-outfit.png";
       link.style.display = "none";
+
       document.body.appendChild(link);
       link.click();
       link.remove();
 
-      // Delay cleanup so mobile browsers can begin the download.
-      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 60000);
+      window.setTimeout(
+        () => URL.revokeObjectURL(downloadUrl),
+        60000,
+      );
     } catch {
       alert(
         "Export could not finish. An image may block canvas export because of its hosting permissions.",
@@ -619,25 +774,42 @@ function StylePage() {
   }
 
   const outfitTotal = layers.reduce((sum, layer) => {
-    if (layer.source !== "ANOMIE" || !layer.productId) return sum;
+    if (
+      layer.source !== "ANOMIE" ||
+      !layer.productId
+    ) {
+      return sum;
+    }
 
-    const product = products.find((item) => item.id === layer.productId);
-    return sum + (product ? effectivePrice(product) : 0);
+    const product = products.find(
+      (item) => item.id === layer.productId,
+    );
+
+    return (
+      sum +
+      (product ? effectivePrice(product) : 0)
+    );
   }, 0);
 
   return (
     <main className="min-h-screen">
-      <section className="relative bg-[#171717] px-5 py-16 text-white sm:px-10">
+      <section
+        className="relative px-5 py-16 text-white sm:px-10"
+        style={{
+          backgroundColor:
+            styleSettings.style_accent_color,
+        }}
+      >
         <p className="text-[10px] uppercase tracking-[0.4em]">
           ANOMIE_ENT / STYLE
         </p>
 
         <h1 className="mt-4 text-5xl font-light sm:text-7xl">
-          Your style. Your rules.
+          {styleSettings.style_heading}
         </h1>
 
         <p className="mt-4 max-w-lg text-sm text-white/70">
-          Build your own look using ANOMIE models and the official ANOMIE collection.
+          {styleSettings.style_intro}
         </p>
 
         <a
@@ -649,7 +821,10 @@ function StylePage() {
         </a>
       </section>
 
-      <section id="outfit-builder" className="px-4 py-12 sm:px-8">
+      <section
+        id="outfit-builder"
+        className="px-4 py-12 sm:px-8"
+      >
         <div className="mx-auto max-w-7xl">
           <p className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
             01 / The builder
@@ -669,7 +844,11 @@ function StylePage() {
                 <div className="flex gap-2">
                   <Button
                     size="sm"
-                    variant={model === "male" ? "default" : "outline"}
+                    variant={
+                      model === "male"
+                        ? "default"
+                        : "outline"
+                    }
                     onClick={() => setModel("male")}
                   >
                     Male model
@@ -677,14 +856,22 @@ function StylePage() {
 
                   <Button
                     size="sm"
-                    variant={model === "female" ? "default" : "outline"}
+                    variant={
+                      model === "female"
+                        ? "default"
+                        : "outline"
+                    }
                     onClick={() => setModel("female")}
                   >
                     Female model
                   </Button>
                 </div>
 
-                <Button size="sm" variant="outline" onClick={clearOutfit}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={clearOutfit}
+                >
                   <RotateCcw className="mr-2 h-4 w-4" />
                   Clear outfit
                 </Button>
@@ -692,8 +879,13 @@ function StylePage() {
 
               <div
                 ref={stageRef}
-                className="relative mx-auto w-full max-w-[520px] overflow-hidden border bg-[#e9e5df]"
-                style={{ aspectRatio: "9 / 16", touchAction: "none" }}
+                className="relative mx-auto w-full max-w-[520px] overflow-hidden border"
+                style={{
+                  aspectRatio: "9 / 16",
+                  touchAction: "none",
+                  backgroundColor:
+                    styleSettings.style_background_color,
+                }}
                 onPointerMove={movePointer}
                 onPointerUp={stopPointer}
                 onPointerCancel={stopPointer}
@@ -701,7 +893,11 @@ function StylePage() {
               >
                 <img
                   src={modelImage}
-                  alt={model === "male" ? "ANOMIE male model" : "ANOMIE female model"}
+                  alt={
+                    model === "male"
+                      ? "ANOMIE male model"
+                      : "ANOMIE female model"
+                  }
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover"
                   draggable={false}
                 />
@@ -712,11 +908,18 @@ function StylePage() {
                     <div
                       key={layer.id}
                       onPointerDown={(event) =>
-                        beginPointer(event, layer, "move")
+                        beginPointer(
+                          event,
+                          layer,
+                          "move",
+                        )
                       }
-                      onClick={() => setSelectedId(layer.id)}
+                      onClick={() =>
+                        setSelectedId(layer.id)
+                      }
                       className={`absolute select-none ${
-                        selectedId === layer.id && !layer.locked
+                        selectedId === layer.id &&
+                        !layer.locked
                           ? "outline outline-2 outline-black outline-offset-2"
                           : ""
                       }`}
@@ -734,7 +937,9 @@ function StylePage() {
                         transformOrigin: "center center",
                         zIndex: layer.z + 2,
                         touchAction: "none",
-                        cursor: layer.locked ? "default" : "move",
+                        cursor: layer.locked
+                          ? "default"
+                          : "move",
                       }}
                     >
                       <img
@@ -758,8 +963,14 @@ function StylePage() {
                                 ? "Unlock clothing item"
                                 : "Lock clothing item"
                             }
-                            title={layer.locked ? "Unlock item" : "Lock item"}
-                            onPointerDown={(event) => event.stopPropagation()}
+                            title={
+                              layer.locked
+                                ? "Unlock item"
+                                : "Lock item"
+                            }
+                            onPointerDown={(event) =>
+                              event.stopPropagation()
+                            }
                             onClick={(event) => {
                               event.stopPropagation();
                               toggleLayerLock(layer.id);
@@ -785,10 +996,18 @@ function StylePage() {
                                 type="button"
                                 aria-label={`Resize ${layer.name} ${corner}`}
                                 onPointerDown={(event) =>
-                                  beginPointer(event, layer, "resize", corner)
+                                  beginPointer(
+                                    event,
+                                    layer,
+                                    "resize",
+                                    corner,
+                                  )
                                 }
                                 className={`absolute ${position} h-4 w-4 rounded-full border-2 border-white bg-black`}
-                                style={{ touchAction: "none", zIndex: 20 }}
+                                style={{
+                                  touchAction: "none",
+                                  zIndex: 20,
+                                }}
                               />
                             ))}
                         </>
@@ -807,8 +1026,11 @@ function StylePage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-medium">
-                      {selectedLayer ? selectedLayer.name : "Select a clothing item"}
+                      {selectedLayer
+                        ? selectedLayer.name
+                        : "Select a clothing item"}
                     </p>
+
                     <p className="mt-1 text-[10px] text-muted-foreground">
                       {selectedLayer?.locked ? (
                         <>
@@ -869,9 +1091,14 @@ function StylePage() {
                   <div className="mt-5 space-y-5">
                     <div>
                       <div className="mb-2 flex justify-between text-xs">
-                        <label htmlFor="layer-width">Width</label>
-                        <span>{Math.round(selectedLayer.width)}%</span>
+                        <label htmlFor="layer-width">
+                          Width
+                        </label>
+                        <span>
+                          {Math.round(selectedLayer.width)}%
+                        </span>
                       </div>
+
                       <input
                         id="layer-width"
                         type="range"
@@ -880,7 +1107,10 @@ function StylePage() {
                         value={selectedLayer.width}
                         disabled={selectedLayer.locked}
                         onChange={(event) =>
-                          updateSelected("width", Number(event.target.value))
+                          updateSelected(
+                            "width",
+                            Number(event.target.value),
+                          )
                         }
                         className="w-full"
                       />
@@ -888,9 +1118,14 @@ function StylePage() {
 
                     <div>
                       <div className="mb-2 flex justify-between text-xs">
-                        <label htmlFor="layer-height">Height</label>
-                        <span>{Math.round(selectedLayer.height)}%</span>
+                        <label htmlFor="layer-height">
+                          Height
+                        </label>
+                        <span>
+                          {Math.round(selectedLayer.height)}%
+                        </span>
                       </div>
+
                       <input
                         id="layer-height"
                         type="range"
@@ -899,7 +1134,10 @@ function StylePage() {
                         value={selectedLayer.height}
                         disabled={selectedLayer.locked}
                         onChange={(event) =>
-                          updateSelected("height", Number(event.target.value))
+                          updateSelected(
+                            "height",
+                            Number(event.target.value),
+                          )
                         }
                         className="w-full"
                       />
@@ -907,9 +1145,14 @@ function StylePage() {
 
                     <div>
                       <div className="mb-2 flex justify-between text-xs">
-                        <label htmlFor="layer-rotation">Rotation</label>
-                        <span>{selectedLayer.rotation}°</span>
+                        <label htmlFor="layer-rotation">
+                          Rotation
+                        </label>
+                        <span>
+                          {selectedLayer.rotation}°
+                        </span>
                       </div>
+
                       <input
                         id="layer-rotation"
                         type="range"
@@ -918,7 +1161,10 @@ function StylePage() {
                         value={selectedLayer.rotation}
                         disabled={selectedLayer.locked}
                         onChange={(event) =>
-                          updateSelected("rotation", Number(event.target.value))
+                          updateSelected(
+                            "rotation",
+                            Number(event.target.value),
+                          )
                         }
                         className="w-full"
                       />
@@ -926,9 +1172,17 @@ function StylePage() {
 
                     <div>
                       <div className="mb-2 flex justify-between text-xs">
-                        <label htmlFor="layer-opacity">Opacity</label>
-                        <span>{Math.round(selectedLayer.opacity * 100)}%</span>
+                        <label htmlFor="layer-opacity">
+                          Opacity
+                        </label>
+                        <span>
+                          {Math.round(
+                            selectedLayer.opacity * 100,
+                          )}
+                          %
+                        </span>
                       </div>
+
                       <input
                         id="layer-opacity"
                         type="range"
@@ -937,7 +1191,10 @@ function StylePage() {
                         step="0.01"
                         value={selectedLayer.opacity}
                         onChange={(event) =>
-                          updateSelected("opacity", Number(event.target.value))
+                          updateSelected(
+                            "opacity",
+                            Number(event.target.value),
+                          )
                         }
                         className="w-full"
                       />
@@ -948,7 +1205,10 @@ function StylePage() {
                         size="sm"
                         variant="outline"
                         onClick={() =>
-                          updateSelected("flipX", !selectedLayer.flipX)
+                          updateSelected(
+                            "flipX",
+                            !selectedLayer.flipX,
+                          )
                         }
                       >
                         <FlipHorizontal className="mr-2 h-4 w-4" />
@@ -958,7 +1218,9 @@ function StylePage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => updateSelected("rotation", 0)}
+                        onClick={() =>
+                          updateSelected("rotation", 0)
+                        }
                         disabled={selectedLayer.locked}
                       >
                         <RotateCw className="mr-2 h-4 w-4" />
@@ -967,14 +1229,21 @@ function StylePage() {
                     </div>
 
                     <div>
-                      <label htmlFor="blend-mode" className="mb-2 block text-xs">
+                      <label
+                        htmlFor="blend-mode"
+                        className="mb-2 block text-xs"
+                      >
                         Blend mode
                       </label>
+
                       <select
                         id="blend-mode"
                         value={selectedLayer.blendMode}
                         onChange={(event) =>
-                          updateSelected("blendMode", event.target.value as BlendMode)
+                          updateSelected(
+                            "blendMode",
+                            event.target.value as BlendMode,
+                          )
                         }
                         className="w-full border bg-background px-3 py-2 text-sm"
                       >
@@ -991,18 +1260,23 @@ function StylePage() {
 
               <Button
                 className="mt-4 w-full"
-                onClick={exportOutfit}
+                onClick={() => void exportOutfit()}
                 disabled={exporting}
               >
                 <Download className="mr-2 h-4 w-4" />
-                {exporting ? "Preparing image..." : "Export outfit as PNG"}
+                {exporting
+                  ? "Preparing image..."
+                  : "Export outfit as PNG"}
               </Button>
             </div>
 
             <div>
               <div className="border p-4 sm:p-6">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-light">Clothing library</h3>
+                  <h3 className="text-lg font-light">
+                    Clothing library
+                  </h3>
+
                   <span className="text-xs text-muted-foreground">
                     {layers.length} pieces on model
                   </span>
@@ -1013,7 +1287,11 @@ function StylePage() {
                     <Button
                       key={item}
                       size="sm"
-                      variant={category === item ? "default" : "outline"}
+                      variant={
+                        category === item
+                          ? "default"
+                          : "outline"
+                      }
                       onClick={() => setCategory(item)}
                     >
                       {item}
@@ -1023,11 +1301,11 @@ function StylePage() {
 
                 <div className="mt-5 border border-dashed p-4 text-center">
                   <p className="text-xs font-medium tracking-wide">
-                    ANOMIE APPROVED COLLECTION
+                    {styleSettings.style_library_heading}
                   </p>
+
                   <p className="mt-2 text-[10px] text-muted-foreground">
-                    All clothing and accessories are curated by ANOMIE.
-                    New pieces are added through the official Style Manager.
+                    {styleSettings.style_library_copy}
                   </p>
                 </div>
 
@@ -1059,16 +1337,20 @@ function StylePage() {
                               alt={asset.productName}
                               className="h-full w-full object-contain transition group-hover:scale-105"
                             />
+
                             <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-white text-black">
                               <Plus className="h-4 w-4" />
                             </span>
                           </div>
+
                           <p className="mt-2 truncate text-xs">
                             {asset.productName}
                           </p>
+
                           <p className="mt-1 text-xs text-muted-foreground">
                             {money(asset.price)}
                           </p>
+
                           <p className="mt-1 text-[9px] uppercase tracking-wider text-muted-foreground">
                             {asset.category}
                           </p>
@@ -1077,8 +1359,9 @@ function StylePage() {
                     </div>
                   ) : (
                     <p className="py-6 text-xs text-muted-foreground">
-                      No enabled Style assets are available for this model and
-                      category yet. Add them in the Owner Panel product editor.
+                      No enabled Style assets are available for this model
+                      and category yet. Add them in the Owner Panel Style
+                      Manager.
                     </p>
                   )}
                 </div>
@@ -1089,6 +1372,7 @@ function StylePage() {
                   <span className="text-muted-foreground">
                     ANOMIE product total
                   </span>
+
                   <span>{money(outfitTotal)}</span>
                 </div>
 
@@ -1099,7 +1383,9 @@ function StylePage() {
                 <div className="mt-4 space-y-2">
                   <Input
                     value={lookName}
-                    onChange={(event) => setLookName(event.target.value)}
+                    onChange={(event) =>
+                      setLookName(event.target.value)
+                    }
                     placeholder="Name your outfit"
                     maxLength={50}
                   />
@@ -1107,7 +1393,9 @@ function StylePage() {
                   <Button
                     className="w-full"
                     onClick={saveLook}
-                    disabled={!layers.length || !storageReady}
+                    disabled={
+                      !layers.length || !storageReady
+                    }
                   >
                     <Bookmark className="mr-2 h-4 w-4" />
                     Save outfit
@@ -1125,8 +1413,12 @@ function StylePage() {
             <p className="text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
               02 / Saved styles
             </p>
-            <h2 className="mt-2 text-3xl font-light">Your looks.</h2>
+
+            <h2 className="mt-2 text-3xl font-light">
+              Your looks.
+            </h2>
           </div>
+
           <span className="text-xs text-muted-foreground">
             {saved.length} saved
           </span>
@@ -1135,6 +1427,7 @@ function StylePage() {
         {!saved.length ? (
           <div className="mt-6 border-y py-12 text-center">
             <Bookmark className="mx-auto h-5 w-5 text-muted-foreground" />
+
             <p className="mt-3 text-sm">
               Your saved outfits will appear here.
             </p>
@@ -1145,7 +1438,10 @@ function StylePage() {
               <div key={item.id} className="border p-4">
                 <div className="grid grid-cols-3 gap-2">
                   {item.layers.slice(0, 6).map((layer) => (
-                    <div key={layer.id} className="aspect-square bg-muted p-2">
+                    <div
+                      key={layer.id}
+                      className="aspect-square bg-muted p-2"
+                    >
                       <img
                         src={layer.image}
                         alt={layer.name}
@@ -1155,7 +1451,10 @@ function StylePage() {
                   ))}
                 </div>
 
-                <p className="mt-4 text-sm">{item.name}</p>
+                <p className="mt-4 text-sm">
+                  {item.name}
+                </p>
+
                 <p className="mt-1 text-xs text-muted-foreground">
                   {item.layers.length} pieces · {item.model} model
                 </p>
