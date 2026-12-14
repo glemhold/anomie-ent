@@ -40,7 +40,7 @@ export const Route = createFileRoute("/_store/style")({
   head: () =>
     pageHead(
       "STYLE — ANOMIE",
-      "Build your own look with ANOMIE and custom clothing.",
+      "Build your own look with the official ANOMIE collection.",
     ),
   component: StylePage,
 });
@@ -1194,42 +1194,7 @@ function StylePage() {
                   </div>
                 )}
 
-                {sourceFilter !== "ANOMIE" && (
-                  <div className="mt-7 border-t pt-5">
-                    <p className="mb-3 text-xs uppercase tracking-widest">
-                      Custom clothing
-                    </p>
-
-                    {visibleCustomItems.length ? (
-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                        {visibleCustomItems.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => addCustomLayer(item)}
-                            className="text-left"
-                          >
-                            <div className="relative aspect-[3/4] bg-muted p-2">
-                              <img
-                                src={item.image}
-                                alt={item.name}
-                                className="h-full w-full object-contain"
-                              />
-                              <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-white text-black">
-                                <Plus className="h-4 w-4" />
-                              </span>
-                            </div>
-                            <p className="mt-2 truncate text-xs">{item.name}</p>
-                          </button>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="py-5 text-xs text-muted-foreground">
-                        Upload custom clothing to add it to this collection.
-                      </p>
-                    )}
-                  </div>
-                )}
+ }
               </div>
 
               <div className="mt-5 border p-4">
