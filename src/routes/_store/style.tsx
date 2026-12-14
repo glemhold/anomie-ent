@@ -1,3 +1,4 @@
+
 import {
   useEffect,
   useMemo,
@@ -20,6 +21,8 @@ import {
   Download,
   ChevronUp,
   ChevronDown,
+  Lock,
+  Unlock,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -30,7 +33,6 @@ import {
   isSoldOut,
   money,
   usePublicProducts,
-  type ProductFull,
 } from "@/lib/store";
 
 import { pageHead } from "@/lib/seo";
@@ -45,6 +47,7 @@ export const Route = createFileRoute("/_store/style")({
 });
 
 type Category = "All" | "Tops" | "Bottoms" | "Shoes" | "Accessories";
+
 type BlendMode =
   | "normal"
   | "multiply"
@@ -70,6 +73,7 @@ type Layer = {
   flipX: boolean;
   blendMode: BlendMode;
   z: number;
+  locked: boolean;
 };
 
 type SavedLook = {
@@ -95,6 +99,7 @@ type StyleAsset = {
 };
 
 const STORAGE_KEY = "anomie_style_builder_v3";
+const STAGE_ASPECT = 9 / 16;
 
 const categories: Category[] = [
   "All",
@@ -144,6 +149,7 @@ function normalizeLayer(layer: Partial<Layer>): Layer {
     flipX: layer.flipX ?? false,
     blendMode: layer.blendMode ?? "normal",
     z: Number.isFinite(layer.z) ? layer.z! : 1,
+    locked: layer.locked ?? false,
   };
 }
 
@@ -159,6 +165,24 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     image.onerror = () => reject(new Error("Image could not be loaded."));
     image.src = src;
   });
+}
+
+function naturalImageSize(image: HTMLImageElement) {
+  const ratio =
+    image.naturalWidth > 0 && image.naturalHeight > 0
+      ? image.naturalWidth / image.naturalHeight
+      : image.width / image.height;
+
+  if (!Number.isFinite(ratio) || ratio <= 0) {
+    return { width: 46, height: 34 };
+  }
+
+  // Fit the original image proportions inside the model stage.
+  // The item remains resizable after it has been added.
+  const width = Math.min(88, (72 * ratio) / STAGE_ASPECT);
+  const height = (width * STAGE_ASPECT) / ratio;
+
+  return { width, height };
 }
 
 function drawCover(
@@ -304,7 +328,19 @@ function StylePage() {
     };
   }
 
-  function addStyleAsset(asset: StyleAsset) {
+  async function addStyleAsset(asset: StyleAsset) {
+    let initialSize = {
+      width: asset.width,
+      height: asset.height,
+    };
+
+    try {
+      const image = await loadImage(asset.image);
+      initialSize = naturalImageSize(image);
+    } catch {
+      // If image metadata cannot load, use the Owner Panel dimensions.
+    }
+
     const layer = normalizeLayer({
       id: createId(),
       name: asset.productName,
@@ -315,9 +351,10 @@ function StylePage() {
       assetId: asset.id,
       x: asset.x,
       y: asset.y,
-      width: asset.width,
-      height: asset.height,
+      width: initialSize.width,
+      height: initialSize.height,
       rotation: asset.rotation,
+      locked: false,
       z: layers.length + 1,
     });
 
@@ -329,6 +366,7 @@ function StylePage() {
     const layer = normalizeLayer({
       ...item,
       id: createId(),
+      locked: false,
       z: layers.length + 1,
     });
 
@@ -353,17 +391,31 @@ function StylePage() {
 
     const reader = new FileReader();
 
-    reader.onload = () => {
-      const image = String(reader.result);
+    reader.onload = async () => {
+      const imageSource = String(reader.result);
       const cat = category === "All" ? "Tops" : category;
+
+      let initialSize = defaultPosition(cat);
+
+      try {
+        const image = await loadImage(imageSource);
+        const naturalSize = naturalImageSize(image);
+        initialSize = {
+          ...initialSize,
+          ...naturalSize,
+        };
+      } catch {
+        // Keep the normal category size if image metadata is unavailable.
+      }
 
       const item = normalizeLayer({
         id: createId(),
         name: file.name.replace(/\.[^/.]+$/, ""),
-        image,
+        image: imageSource,
         source: "Custom",
         category: cat,
-        ...defaultPosition(cat),
+        ...initialSize,
+        locked: false,
         z: layers.length + 1,
       });
 
@@ -386,6 +438,9 @@ function StylePage() {
     event.stopPropagation();
 
     setSelectedId(layer.id);
+
+    // A locked item can still be selected, but cannot be moved or resized.
+    if (layer.locked) return;
 
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -420,7 +475,7 @@ function StylePage() {
 
     setLayers((current) =>
       current.map((layer) => {
-        if (layer.id !== pointer.id) return layer;
+        if (layer.id !== pointer.id || layer.locked) return layer;
 
         if (pointer.mode === "move") {
           return {
@@ -455,17 +510,43 @@ function StylePage() {
   function updateSelected(property: keyof Layer, value: unknown) {
     if (!selectedId) return;
 
+    const geometryProperties: (keyof Layer)[] = [
+      "x",
+      "y",
+      "width",
+      "height",
+      "rotation",
+    ];
+
     setLayers((current) =>
-      current.map((layer) =>
-        layer.id === selectedId
-          ? { ...layer, [property]: value }
-          : layer,
-      ),
+      current.map((layer) => {
+        if (layer.id !== selectedId) return layer;
+
+        if (layer.locked && geometryProperties.includes(property)) {
+          return layer;
+        }
+
+        return { ...layer, [property]: value };
+      }),
     );
   }
 
+  function toggleLayerLock(layerId: string) {
+    pointerRef.current = null;
+
+    setLayers((current) =>
+      current.map((layer) =>
+        layer.id === layerId
+          ? { ...layer, locked: !layer.locked }
+          : layer,
+      ),
+    );
+
+    setSelectedId(layerId);
+  }
+
   function resetSelected() {
-    if (!selectedLayer) return;
+    if (!selectedLayer || selectedLayer.locked) return;
 
     setLayers((current) =>
       current.map((layer) =>
@@ -742,7 +823,7 @@ function StylePage() {
                         transformOrigin: "center center",
                         zIndex: layer.z + 2,
                         touchAction: "none",
-                        cursor: "move",
+                        cursor: layer.locked ? "default" : "move",
                       }}
                     >
                       <img
@@ -756,25 +837,49 @@ function StylePage() {
                         <>
                           <span className="pointer-events-none absolute -top-6 left-0 whitespace-nowrap bg-black px-2 py-1 text-[9px] text-white">
                             {layer.name}
+                            {layer.locked ? " · LOCKED" : ""}
                           </span>
 
-                          {[
-                            ["top-left", "-top-2 -left-2"],
-                            ["top-right", "-top-2 -right-2"],
-                            ["bottom-left", "-bottom-2 -left-2"],
-                            ["bottom-right", "-bottom-2 -right-2"],
-                          ].map(([corner, position]) => (
-                            <button
-                              key={corner}
-                              type="button"
-                              aria-label={`Resize ${layer.name} ${corner}`}
-                              onPointerDown={(event) =>
-                                beginPointer(event, layer, "resize", corner)
-                              }
-                              className={`absolute ${position} h-4 w-4 rounded-full border-2 border-white bg-black`}
-                              style={{ touchAction: "none", zIndex: 20 }}
-                            />
-                          ))}
+                          <button
+                            type="button"
+                            aria-label={
+                              layer.locked
+                                ? "Unlock clothing item"
+                                : "Lock clothing item"
+                            }
+                            title={layer.locked ? "Unlock item" : "Lock item"}
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              toggleLayerLock(layer.id);
+                            }}
+                            className="absolute -right-3 -top-3 z-30 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-black text-white shadow"
+                          >
+                            {layer.locked ? (
+                              <Lock className="h-3.5 w-3.5" />
+                            ) : (
+                              <Unlock className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+
+                          {!layer.locked &&
+                            [
+                              ["top-left", "-top-2 -left-2"],
+                              ["top-right", "-top-2 -right-2"],
+                              ["bottom-left", "-bottom-2 -left-2"],
+                              ["bottom-right", "-bottom-2 -right-2"],
+                            ].map(([corner, position]) => (
+                              <button
+                                key={corner}
+                                type="button"
+                                aria-label={`Resize ${layer.name} ${corner}`}
+                                onPointerDown={(event) =>
+                                  beginPointer(event, layer, "resize", corner)
+                                }
+                                className={`absolute ${position} h-4 w-4 rounded-full border-2 border-white bg-black`}
+                                style={{ touchAction: "none", zIndex: 20 }}
+                              />
+                            ))}
                         </>
                       )}
                     </div>
@@ -794,8 +899,17 @@ function StylePage() {
                       {selectedLayer ? selectedLayer.name : "Select a clothing item"}
                     </p>
                     <p className="mt-1 text-[10px] text-muted-foreground">
-                      <Move className="mr-1 inline h-3 w-3" />
-                      Drag to move. Drag a corner to resize.
+                      {selectedLayer?.locked ? (
+                        <>
+                          <Lock className="mr-1 inline h-3 w-3" />
+                          Locked. Unlock to move, resize, or rotate.
+                        </>
+                      ) : (
+                        <>
+                          <Move className="mr-1 inline h-3 w-3" />
+                          Drag to move. Drag a corner to resize.
+                        </>
+                      )}
                     </p>
                   </div>
 
@@ -823,6 +937,7 @@ function StylePage() {
                         size="sm"
                         variant="outline"
                         onClick={resetSelected}
+                        disabled={selectedLayer.locked}
                       >
                         <RotateCcw className="h-4 w-4" />
                       </Button>
@@ -852,6 +967,7 @@ function StylePage() {
                         min="5"
                         max="100"
                         value={selectedLayer.width}
+                        disabled={selectedLayer.locked}
                         onChange={(event) =>
                           updateSelected("width", Number(event.target.value))
                         }
@@ -870,6 +986,7 @@ function StylePage() {
                         min="5"
                         max="100"
                         value={selectedLayer.height}
+                        disabled={selectedLayer.locked}
                         onChange={(event) =>
                           updateSelected("height", Number(event.target.value))
                         }
@@ -888,6 +1005,7 @@ function StylePage() {
                         min="-180"
                         max="180"
                         value={selectedLayer.rotation}
+                        disabled={selectedLayer.locked}
                         onChange={(event) =>
                           updateSelected("rotation", Number(event.target.value))
                         }
@@ -930,6 +1048,7 @@ function StylePage() {
                         size="sm"
                         variant="outline"
                         onClick={() => updateSelected("rotation", 0)}
+                        disabled={selectedLayer.locked}
                       >
                         <RotateCw className="mr-2 h-4 w-4" />
                         Straighten
