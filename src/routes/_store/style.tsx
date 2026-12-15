@@ -1,3 +1,4 @@
+
 import {
   useEffect,
   useMemo,
@@ -790,6 +791,22 @@ function StylePage() {
       (product ? effectivePrice(product) : 0)
     );
   }, 0);
+
+  // Stop customers from using the STYLE page when it is disabled.
+  if (settings?.style_page_enabled === "false") {
+    return (
+      <main className="flex min-h-screen items-center justify-center px-6 text-center">
+        <div>
+          <h1 className="text-3xl font-light">
+            STYLE is currently unavailable.
+          </h1>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Check back soon for the next ANOMIE update.
+          </p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen">
