@@ -36,6 +36,7 @@ type StyleProduct = {
 };
 
 const DEFAULT_STYLE_SETTINGS = {
+  style_page_enabled: "true",
   style_male_model_image: "/images/IMG_5319.jpeg",
   style_female_model_image: "/images/IMG_5320.jpeg",
   style_background_color: "#e9e5df",
@@ -79,6 +80,9 @@ function StyleAppearanceSettings() {
     if (!settings) return;
 
     setDraft({
+      style_page_enabled:
+        settings.style_page_enabled === "false" ? "false" : "true",
+
       style_male_model_image:
         settings.style_male_model_image ||
         DEFAULT_STYLE_SETTINGS.style_male_model_image,
@@ -237,6 +241,36 @@ function StyleAppearanceSettings() {
           Manage the model photos, colors, headings, and clothing-library
           presentation customers see on the Style page.
         </p>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-4 border p-4">
+        <div>
+          <h3 className="font-medium">Style Page Visibility</h3>
+          <p className="text-sm text-muted-foreground">
+            {draft.style_page_enabled === "true"
+              ? "Style is currently visible to customers."
+              : "Style is currently hidden from customers."}
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          variant={
+            draft.style_page_enabled === "true"
+              ? "default"
+              : "outline"
+          }
+          onClick={() =>
+            update(
+              "style_page_enabled",
+              draft.style_page_enabled === "true" ? "false" : "true",
+            )
+          }
+        >
+          {draft.style_page_enabled === "true"
+            ? "Turn Style OFF"
+            : "Turn Style ON"}
+        </Button>
       </div>
 
       <div className="grid gap-6 sm:grid-cols-2">
