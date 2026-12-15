@@ -1,4 +1,5 @@
 
+
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { Instagram, Menu, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart";
@@ -26,6 +27,7 @@ function StoreLayout() {
   const { data: settings } = useSettings();
   const { count, setOpen } = useCart();
   const font = storefrontFont(settings ?? {});
+  const styleEnabled = settings?.style_page_enabled !== "false";
 
   return (
     <div
@@ -72,16 +74,18 @@ function StoreLayout() {
                   ["/about", "About"],
                   ["/policies", "Policies"],
                   ["/contact", "Contact"],
-                ] as const).map(([to, label]) => (
-                  <SheetClose asChild key={to}>
-                    <Link
-                      to={to}
-                      className="border-b py-3 text-sm hover:underline"
-                    >
-                      {label}
-                    </Link>
-                  </SheetClose>
-                ))}
+                ] as const)
+                  .filter(([to]) => to !== "/style" || styleEnabled)
+                  .map(([to, label]) => (
+                    <SheetClose asChild key={to}>
+                      <Link
+                        to={to}
+                        className="border-b py-3 text-sm hover:underline"
+                      >
+                        {label}
+                      </Link>
+                    </SheetClose>
+                  ))}
 
                 <SheetClose asChild>
                   <Link
@@ -129,9 +133,13 @@ function StoreLayout() {
           <Link to="/shop" className="hover:underline">
             Shop
           </Link>
-          <Link to="/style" className="hover:underline">
-            STYLE
-          </Link>
+
+          {styleEnabled ? (
+            <Link to="/style" className="hover:underline">
+              STYLE
+            </Link>
+          ) : null}
+
           <Link to="/about" className="hover:underline">
             About
           </Link>
