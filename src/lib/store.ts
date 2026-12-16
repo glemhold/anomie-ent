@@ -1,5 +1,6 @@
 
 
+
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -55,9 +56,7 @@ export function mediaKind(
   if (folder === "store-video") return "video";
 
   if (
-    ["jpg", "jpeg", "png", "gif", "webp", "avif", "svg"].includes(
-      extension
-    )
+    ["jpg", "jpeg", "png", "gif", "webp", "avif", "svg"].includes(extension)
   ) {
     return "image";
   }
@@ -67,9 +66,7 @@ export function mediaKind(
   }
 
   if (
-    ["mp3", "wav", "oga", "ogg", "m4a", "aac", "webm"].includes(
-      extension
-    )
+    ["mp3", "wav", "oga", "ogg", "m4a", "aac", "webm"].includes(extension)
   ) {
     return "audio";
   }
@@ -109,11 +106,6 @@ export const ORDER_STATUS: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
-/**
- * Shared freshness settings for public storefront data.
- * Always request fresh data when a page mounts, regains focus,
- * or reconnects to the network.
- */
 const storefrontQueryFreshness = {
   staleTime: 0,
   refetchOnMount: "always" as const,
@@ -121,10 +113,6 @@ const storefrontQueryFreshness = {
   refetchOnReconnect: true,
 };
 
-/**
- * Loads the latest published storefront settings.
- * Includes homepage banner, announcement, branding and policies.
- */
 export function useSettings() {
   return useQuery({
     queryKey: ["settings"],
@@ -135,10 +123,7 @@ export function useSettings() {
 
       if (error) throw error;
 
-      return settingsFromRows(data ?? []) as Record<
-        string,
-        string
-      > &
+      return settingsFromRows(data ?? []) as Record<string, string> &
         Partial<
           Record<
             | "announcement"
@@ -159,10 +144,6 @@ export function useSettings() {
   });
 }
 
-/**
- * Loads published products and their related images,
- * variants, and enabled Style assets.
- */
 export function usePublicProducts() {
   return useQuery({
     queryKey: ["public-products"],
@@ -179,12 +160,10 @@ export function usePublicProducts() {
       return (data ?? []) as ProductFull[];
     },
     ...storefrontQueryFreshness,
+    refetchInterval: 15_000,
   });
 }
 
-/**
- * Loads the latest published collections.
- */
 export function usePublicCollections() {
   return useQuery({
     queryKey: ["public-collections"],
@@ -203,9 +182,6 @@ export function usePublicCollections() {
   });
 }
 
-/**
- * Loads an individual published product by its slug.
- */
 export function useProduct(slug: string) {
   return useQuery({
     queryKey: ["product", slug],
@@ -226,9 +202,6 @@ export function useProduct(slug: string) {
   });
 }
 
-/**
- * Loads published products belonging to a collection.
- */
 export function useCollectionProducts(collectionId: string) {
   return useQuery({
     queryKey: ["collection-products", collectionId],
@@ -270,10 +243,6 @@ export function useCollectionProducts(collectionId: string) {
 
 const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
 
-/**
- * Uploads storefront media using the existing private media bucket.
- * Existing storage permissions and upload behavior are preserved.
- */
 export async function uploadMedia(
   file: File,
   folder = "general"
