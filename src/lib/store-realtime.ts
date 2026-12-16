@@ -16,36 +16,20 @@ export function StorefrontRealtimeSync() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
+    let active = true;
+
     const refreshStorefront = () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["settings"],
-      });
+      if (!active) return;
 
-      void queryClient.invalidateQueries({
-        queryKey: ["public-products"],
-      });
-
-      void queryClient.invalidateQueries({
-        queryKey: ["public-collections"],
-      });
-
-      void queryClient.invalidateQueries({
-        queryKey: ["product"],
-      });
-
-      void queryClient.invalidateQueries({
-        queryKey: ["collection-products"],
-      });
-
-      void queryClient.invalidateQueries({
-        queryKey: ["shop-collection-links"],
-      });
+      void queryClient.invalidateQueries({ queryKey: ["settings"] });
+      void queryClient.invalidateQueries({ queryKey: ["public-products"] });
+      void queryClient.invalidateQueries({ queryKey: ["public-collections"] });
+      void queryClient.invalidateQueries({ queryKey: ["product"] });
+      void queryClient.invalidateQueries({ queryKey: ["collection-products"] });
+      void queryClient.invalidateQueries({ queryKey: ["shop-collection-links"] });
     };
 
-    // Give every effect instance a unique channel.
-    // This prevents callbacks being added to an already-subscribed channel.
     const channelName = `storefront-live-sync-${crypto.randomUUID()}`;
-
     const channel = supabase.channel(channelName);
 
     for (const table of STOREFRONT_TABLES) {
@@ -63,6 +47,7 @@ export function StorefrontRealtimeSync() {
     channel.subscribe();
 
     return () => {
+      active = false;
       void supabase.removeChannel(channel);
     };
   }, [queryClient]);
