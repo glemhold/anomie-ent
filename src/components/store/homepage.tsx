@@ -1,5 +1,4 @@
 
-
 import type { CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -207,7 +206,10 @@ export function Homepage({
       {/* Custom homepage sections from the Owner Panel Collections manager */}
       {!collectionsLoading &&
         collections
-          .filter((collection) => collection.published)
+          .filter(
+            (collection) =>
+              collection.published && collection.show_on_homepage
+          )
           .map((collection) => {
             const productIds = collectionLinks
               .filter((link) => link.collection_id === collection.id)
