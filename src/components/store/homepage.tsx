@@ -1,6 +1,8 @@
 
+
 import type { CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { ProductCard } from "./product-card";
 import {
   enabledPaymentMethods,
@@ -9,6 +11,8 @@ import {
 } from "@/lib/store-design";
 import { StoreVideo } from "./store-media";
 import type { ProductFull } from "@/lib/store";
+import { usePublicCollections } from "@/lib/store";
+import { supabase } from "@/integrations/supabase/client";
 
 export function Homepage({
   settings = {},
@@ -32,6 +36,24 @@ export function Homepage({
     design.showBannerCopy &&
     (settings["hero_title"] || settings["hero_subtitle"]);
 
+  const {
+    data: collections = [],
+    isLoading: collectionsLoading,
+  } = usePublicCollections();
+
+  const { data: collectionLinks = [] } = useQuery({
+    queryKey: ["homepage-collection-links"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("product_collections")
+        .select("product_id, collection_id, position")
+        .order("position");
+
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   return (
     <div className="anomie-home">
       {design.showBanner && (hasBanner || editing) && (
@@ -54,7 +76,11 @@ export function Homepage({
           ) : (
             <div
               className="flex items-center justify-center border-y bg-muted text-sm text-muted-foreground"
-              style={{ height: design.bannerHeight, maxHeight: "75vh", minHeight: 300 }}
+              style={{
+                height: design.bannerHeight,
+                maxHeight: "75vh",
+                minHeight: 300,
+              }}
             >
               No banner uploaded. Choose an image in the Store editor.
             </div>
@@ -177,6 +203,82 @@ export function Homepage({
           )}
         </section>
       )}
+
+      {/* Custom homepage sections from the Owner Panel Collections manager */}
+      {!collectionsLoading &&
+        collections
+          .filter((collection) => collection.published)
+          .map((collection) => {
+            const productIds = collectionLinks
+              .filter((link) => link.collection_id === collection.id)
+              .sort((a, b) => a.position - b.position)
+              .map((link) => link.product_id);
+
+            const sectionProducts = productIds
+              .map((id) => products.find((product) => product.id === id))
+              .filter(
+                (product): product is ProductFull => Boolean(product)
+              );
+
+            if (!sectionProducts.length) return null;
+
+            return (
+              <section
+                key={collection.id}
+                className="mx-auto max-w-6xl px-4 py-10"
+              >
+                <div className="mb-6 flex items-end justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl lowercase">
+                      {collection.name}
+                    </h2>
+                    {collection.description && (
+                      <p className="mt-2 max-w-xl text-xs text-muted-foreground">
+                        {collection.description}
+                      </p>
+                    )}
+                  </div>
+
+                  <Link
+                    to="/collections/$slug"
+                    params={{ slug: collection.slug }}
+                    className="shrink-0 text-xs underline underline-offset-4"
+                  >
+                    View all
+                  </Link>
+                </div>
+
+                {collection.cover_url && (
+                  <Link
+                    to="/collections/$slug"
+                    params={{ slug: collection.slug }}
+                    className="mb-6 block overflow-hidden"
+                  >
+                    <img
+                      src={collection.cover_url}
+                      alt={collection.name}
+                      className="max-h-72 w-full object-cover"
+                      loading="lazy"
+                    />
+                  </Link>
+                )}
+
+                <div
+                  className="anomie-product-grid grid grid-cols-2 gap-x-4 gap-y-8"
+                  style={
+                    { "--catalog-columns": design.columns } as CSSProperties
+                  }
+                >
+                  {sectionProducts.map((product) => (
+                    <ProductCard
+                      key={`${collection.id}-${product.id}`}
+                      product={product}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
     </div>
   );
 }
