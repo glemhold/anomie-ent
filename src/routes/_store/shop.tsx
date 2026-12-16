@@ -1,8 +1,4 @@
 
-
-
-
-
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -27,12 +23,6 @@ import { StoreVideo } from "@/components/store/store-media";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_store/shop")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    category:
-      typeof search.category === "string"
-        ? search.category
-        : undefined,
-  }),
   head: () =>
     pageHead(
       "Shop All — ANOMIE",
@@ -41,50 +31,16 @@ export const Route = createFileRoute("/_store/shop")({
   component: Shop,
 });
 
-type FilterCategory = {
-  id: string;
-  name: string;
-  slug: string;
-  position: number;
-};
-
 function Shop() {
-  const { data: products = [], isLoading } = usePublicProducts();
+  const {
+    data: products = [],
+    isLoading,
+    isError,
+    error,
+  } = usePublicProducts();
+
   const { data: settings = {} } = useSettings();
   const { data: collections = [] } = usePublicCollections();
-  const searchParams = Route.useSearch();
-  const navigate = Route.useNavigate();
-
-  const selectedFilterCategory = searchParams.category ?? "all";
-
-  const { data: filterCategories = [] } = useQuery({
-    queryKey: ["public-product-filter-categories"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("product_filter_categories" as any)
-        .select("id, name, slug, position")
-        .order("position")
-        .order("name");
-
-      if (error) throw error;
-      return (data ?? []) as FilterCategory[];
-    },
-  });
-
-  const { data: filterAssignments = [] } = useQuery({
-    queryKey: ["public-product-filter-assignments"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("product_filter_assignments" as any)
-        .select("product_id, category_id");
-
-      if (error) throw error;
-      return (data ?? []) as {
-        product_id: string;
-        category_id: string;
-      }[];
-    },
-  });
 
   const { data: collectionLinks = [] } = useQuery({
     queryKey: ["shop-collection-links"],
@@ -103,22 +59,17 @@ function Shop() {
   const [color, setColor] = useState("all");
   const [availability, setAvailability] = useState("all");
   const [price, setPrice] = useState("all");
-  const [collectionCategory, setCollectionCategory] = useState("all");
-
-  const selectedCategoryName =
-    filterCategories.find(
-      (category) => category.slug === selectedFilterCategory
-    )?.name;
+  const [category, setCategory] = useState("all");
 
   const sizes = useMemo(
     () =>
       [
         ...new Set(
           products
-            .flatMap((product) =>
-              product.product_variants
-                .filter((variant) => variant.stock > 0)
-                .map((variant) => variant.size)
+            .flatMap((p) =>
+              p.product_variants
+                .filter((v) => v.stock > 0)
+                .map((v) => v.size)
             )
             .filter(Boolean)
         ),
@@ -131,10 +82,10 @@ function Shop() {
       [
         ...new Set(
           products
-            .flatMap((product) =>
-              product.product_variants
-                .filter((variant) => variant.stock > 0)
-                .map((variant) => variant.color)
+            .flatMap((p) =>
+              p.product_variants
+                .filter((v) => v.stock > 0)
+                .map((v) => v.color)
             )
             .filter(Boolean)
         ),
@@ -143,21 +94,20 @@ function Shop() {
   );
 
   const filtered = products.filter((product) => {
-    const matchesSearch =
-      `${product.name} ${product.description} ${product.tags.join(" ")}`
-        .toLowerCase()
-        .includes(search.toLowerCase());
+    const matchesSearch = `${product.name} ${product.description} ${product.tags.join(" ")}`
+      .toLowerCase()
+      .includes(search.toLowerCase());
 
     const matchesSize =
       size === "all" ||
       product.product_variants.some(
-        (variant) => variant.size === size && variant.stock > 0
+        (v) => v.size === size && v.stock > 0
       );
 
     const matchesColor =
       color === "all" ||
       product.product_variants.some(
-        (variant) => variant.color === color && variant.stock > 0
+        (v) => v.color === color && v.stock > 0
       );
 
     const matchesAvailability =
@@ -176,23 +126,12 @@ function Shop() {
           ? value >= 50 && value <= 100
           : value > 100);
 
-    const matchesCollection =
-      collectionCategory === "all" ||
+    const matchesCategory =
+      category === "all" ||
       collectionLinks.some(
         (link) =>
           link.product_id === product.id &&
-          link.collection_id === collectionCategory
-      );
-
-    const matchesFilterCategory =
-      selectedFilterCategory === "all" ||
-      filterAssignments.some(
-        (assignment) =>
-          assignment.product_id === product.id &&
-          assignment.category_id ===
-            filterCategories.find(
-              (category) => category.slug === selectedFilterCategory
-            )?.id
+          link.collection_id === category
       );
 
     return (
@@ -201,23 +140,13 @@ function Shop() {
       matchesColor &&
       matchesAvailability &&
       matchesPrice &&
-      matchesCollection &&
-      matchesFilterCategory
+      matchesCategory
     );
   });
 
   const shopCollections = collections.filter(
     (collection) => collection.show_in_shop
   );
-
-  function changeFilterCategory(value: string) {
-    void navigate({
-      search: (previous) => ({
-        ...previous,
-        category: value === "all" ? undefined : value,
-      }),
-    });
-  }
 
   return (
     <>
@@ -228,31 +157,15 @@ function Shop() {
       />
 
       <div className="mx-auto max-w-6xl px-4 py-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl">
-            {selectedCategoryName
-              ? `Shop ${selectedCategoryName}`
-              : "Shop all"}
-          </h1>
-
-          {selectedFilterCategory !== "all" && (
-            <button
-              type="button"
-              onClick={() => changeFilterCategory("all")}
-              className="text-xs underline"
-            >
-              Clear category
-            </button>
-          )}
-        </div>
+        <h1 className="text-2xl">Shop all</h1>
 
         {shopCollections.length > 0 && (
           <div className="my-5 flex flex-wrap gap-2 border-b pb-5">
             <button
               type="button"
-              onClick={() => setCollectionCategory("all")}
+              onClick={() => setCategory("all")}
               className={`border px-4 py-2 text-xs transition ${
-                collectionCategory === "all"
+                category === "all"
                   ? "bg-foreground text-background"
                   : "bg-background hover:bg-muted"
               }`}
@@ -264,9 +177,9 @@ function Shop() {
               <button
                 key={collection.id}
                 type="button"
-                onClick={() => setCollectionCategory(collection.id)}
+                onClick={() => setCategory(collection.id)}
                 className={`border px-4 py-2 text-xs transition ${
-                  collectionCategory === collection.id
+                  category === collection.id
                     ? "bg-foreground text-background"
                     : "bg-background hover:bg-muted"
                 }`}
@@ -277,30 +190,13 @@ function Shop() {
           </div>
         )}
 
-        <div className="my-6 grid gap-3 border-y py-5 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="my-6 grid gap-3 border-y py-5 sm:grid-cols-2 lg:grid-cols-5">
           <Input
             className="lg:col-span-1"
             placeholder="Search products"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(e) => setSearch(e.target.value)}
           />
-
-          <Select
-            value={selectedFilterCategory}
-            onValueChange={changeFilterCategory}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Category" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All categories</SelectItem>
-              {filterCategories.map((category) => (
-                <SelectItem key={category.id} value={category.slug}>
-                  {category.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
 
           <Select value={size} onValueChange={setSize}>
             <SelectTrigger>
@@ -361,6 +257,21 @@ function Shop() {
 
         {isLoading ? (
           <p className="text-sm">Loading…</p>
+        ) : isError ? (
+          <div className="border border-destructive/30 bg-destructive/5 px-4 py-6 text-sm">
+            <p className="font-medium">
+              Products could not be loaded.
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              Please refresh the page. If the problem continues,
+              check the storefront database permissions.
+            </p>
+            {error instanceof Error ? (
+              <p className="mt-2 break-words text-xs text-muted-foreground">
+                {error.message}
+              </p>
+            ) : null}
+          </div>
         ) : filtered.length ? (
           <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3">
             {filtered.map((product) => (
