@@ -1,4 +1,5 @@
 
+
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -138,6 +139,10 @@ function Shop() {
     );
   });
 
+  const shopCollections = collections.filter(
+    (collection) => collection.show_in_shop
+  );
+
   return (
     <>
       <StoreVideo
@@ -149,7 +154,7 @@ function Shop() {
       <div className="mx-auto max-w-6xl px-4 py-8">
         <h1 className="text-2xl">Shop all</h1>
 
-        {collections.length > 0 && (
+        {shopCollections.length > 0 && (
           <div className="my-5 flex flex-wrap gap-2 border-b pb-5">
             <button
               type="button"
@@ -163,7 +168,7 @@ function Shop() {
               All
             </button>
 
-            {collections.map((collection) => (
+            {shopCollections.map((collection) => (
               <button
                 key={collection.id}
                 type="button"
