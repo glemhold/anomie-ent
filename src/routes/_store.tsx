@@ -1,6 +1,4 @@
 
-
-
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Instagram, Menu, ShoppingBag } from "lucide-react";
@@ -216,3 +214,6 @@ function StoreLayout() {
     </div>
   );
 }
+
+
+
