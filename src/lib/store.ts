@@ -1,5 +1,4 @@
 
-
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -111,8 +110,6 @@ export const ORDER_STATUS: Record<string, string> = {
 
 /**
  * Shared freshness settings for public storefront data.
- * Always request fresh data when a page mounts, regains focus,
- * or reconnects to the network.
  */
 const storefrontQueryFreshness = {
   staleTime: 0,
@@ -123,7 +120,6 @@ const storefrontQueryFreshness = {
 
 /**
  * Loads the latest published storefront settings.
- * Includes homepage banner, announcement, branding and policies.
  */
 export function useSettings() {
   return useQuery({
@@ -179,6 +175,8 @@ export function usePublicProducts() {
       return (data ?? []) as ProductFull[];
     },
     ...storefrontQueryFreshness,
+    // Backup refresh if a realtime database event is missed.
+    refetchInterval: 15_000,
   });
 }
 
@@ -272,7 +270,6 @@ const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
 
 /**
  * Uploads storefront media using the existing private media bucket.
- * Existing storage permissions and upload behavior are preserved.
  */
 export async function uploadMedia(
   file: File,
