@@ -1,7 +1,7 @@
 
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Instagram, Menu, ShoppingBag } from "lucide-react";
+import { Instagram, Menu, ShoppingBag, ChevronDown } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { useSettings } from "@/lib/store";
 import { Button } from "@/components/ui/button";
@@ -37,19 +37,21 @@ function StoreLayout() {
   const font = storefrontFont(settings ?? {});
   const styleEnabled = settings?.style_page_enabled !== "false";
 
-  const { data: filterCategories = [] } = useQuery({
-    queryKey: ["public-product-filter-categories"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("product_filter_categories" as any)
-        .select("id, name, slug, position")
-        .order("position")
-        .order("name");
+  const { data: filterCategories = [], isLoading: categoriesLoading } =
+    useQuery({
+      queryKey: ["public-product-filter-categories"],
+      queryFn: async () => {
+        const { data, error } = await supabase
+          .from("product_filter_categories" as any)
+          .select("id, name, slug, position")
+          .order("position")
+          .order("name");
 
-      if (error) throw error;
-      return (data ?? []) as FilterCategory[];
-    },
-  });
+        if (error) throw error;
+
+        return (data ?? []) as FilterCategory[];
+      },
+    });
 
   return (
     <div
@@ -98,16 +100,35 @@ function StoreLayout() {
                   </Link>
                 </SheetClose>
 
-                {filterCategories.map((category) => (
-                  <SheetClose asChild key={category.id}>
-                    <a
-                      href={`/shop?category=${encodeURIComponent(category.slug)}`}
-                      className="border-b py-2.5 pl-5 text-xs text-muted-foreground hover:text-foreground hover:underline"
-                    >
-                      {category.name}
-                    </a>
-                  </SheetClose>
-                ))}
+                <div className="border-b py-2 pl-4">
+                  <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    Shop categories
+                    <ChevronDown className="h-3 w-3" />
+                  </div>
+
+                  {categoriesLoading ? (
+                    <p className="py-2 text-xs text-muted-foreground">
+                      Loading categories...
+                    </p>
+                  ) : filterCategories.length > 0 ? (
+                    <div className="flex flex-col">
+                      {filterCategories.map((category) => (
+                        <SheetClose asChild key={category.id}>
+                          <a
+                            href={`/shop?category=${encodeURIComponent(category.slug)}`}
+                            className="py-2 text-sm text-muted-foreground hover:text-foreground hover:underline"
+                          >
+                            {category.name}
+                          </a>
+                        </SheetClose>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="py-2 text-xs text-muted-foreground">
+                      No categories added yet.
+                    </p>
+                  )}
+                </div>
 
                 {([
                   ["/style", "STYLE"],
@@ -214,6 +235,3 @@ function StoreLayout() {
     </div>
   );
 }
-
-
-
