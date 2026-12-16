@@ -1,4 +1,5 @@
 
+
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -6,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "./field";
 import { MediaPicker } from "./media-picker";
+import { ProductCategoryAssignment } from "./product-category-assignment";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -854,6 +856,10 @@ export function ProductEditor({
           ))}
         </div>
       </section>
+
+      {product?.id && (
+        <ProductCategoryAssignment productId={product.id} />
+      )}
 
       <Button type="submit" className="w-full" disabled={saving}>
         {saving
