@@ -1,6 +1,8 @@
 
 
+
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { Instagram, Menu, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { useSettings } from "@/lib/store";
@@ -18,6 +20,14 @@ import {
 import { storefrontFont } from "@/lib/store-design";
 import { StoreAudioPlayer } from "@/components/store/store-media";
 import { StoreIntro } from "@/components/store/store-intro";
+import { supabase } from "@/integrations/supabase/client";
+
+type FilterCategory = {
+  id: string;
+  name: string;
+  slug: string;
+  position: number;
+};
 
 export const Route = createFileRoute("/_store")({
   component: StoreLayout,
@@ -28,6 +38,20 @@ function StoreLayout() {
   const { count, setOpen } = useCart();
   const font = storefrontFont(settings ?? {});
   const styleEnabled = settings?.style_page_enabled !== "false";
+
+  const { data: filterCategories = [] } = useQuery({
+    queryKey: ["public-product-filter-categories"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("product_filter_categories" as any)
+        .select("id, name, slug, position")
+        .order("position")
+        .order("name");
+
+      if (error) throw error;
+      return (data ?? []) as FilterCategory[];
+    },
+  });
 
   return (
     <div
@@ -67,8 +91,27 @@ function StoreLayout() {
               </SheetHeader>
 
               <nav aria-label="Main navigation" className="flex flex-col">
+                <SheetClose asChild>
+                  <Link
+                    to="/shop"
+                    className="border-b py-3 text-sm font-medium hover:underline"
+                  >
+                    Shop
+                  </Link>
+                </SheetClose>
+
+                {filterCategories.map((category) => (
+                  <SheetClose asChild key={category.id}>
+                    <a
+                      href={`/shop?category=${encodeURIComponent(category.slug)}`}
+                      className="border-b py-2.5 pl-5 text-xs text-muted-foreground hover:text-foreground hover:underline"
+                    >
+                      {category.name}
+                    </a>
+                  </SheetClose>
+                ))}
+
                 {([
-                  ["/shop", "Shop"],
                   ["/style", "STYLE"],
                   ["/collections", "Collections"],
                   ["/about", "About"],
