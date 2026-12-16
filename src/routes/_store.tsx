@@ -1,8 +1,5 @@
-
-import { useState } from "react";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
-import { ChevronDown, Instagram, Menu, ShoppingBag } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { Instagram, Menu, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { useSettings } from "@/lib/store";
 import { Button } from "@/components/ui/button";
@@ -19,14 +16,7 @@ import {
 import { storefrontFont } from "@/lib/store-design";
 import { StoreAudioPlayer } from "@/components/store/store-media";
 import { StoreIntro } from "@/components/store/store-intro";
-import { supabase } from "@/integrations/supabase/client";
-
-type FilterCategory = {
-  id: string;
-  name: string;
-  slug: string;
-  position: number;
-};
+import { StorefrontRealtimeSync } from "@/lib/store-realtime";
 
 export const Route = createFileRoute("/_store")({
   component: StoreLayout,
@@ -35,22 +25,6 @@ export const Route = createFileRoute("/_store")({
 function StoreLayout() {
   const { data: settings } = useSettings();
   const { count, setOpen } = useCart();
-  const [shopExpanded, setShopExpanded] = useState(false);
-
-  const { data: categories = [] } = useQuery({
-    queryKey: ["store-navigation-filter-categories"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("product_filter_categories" as any)
-        .select("id, name, slug, position")
-        .order("position")
-        .order("name");
-
-      if (error) throw error;
-      return (data ?? []) as FilterCategory[];
-    },
-  });
-
   const font = storefrontFont(settings ?? {});
   const styleEnabled = settings?.style_page_enabled !== "false";
 
@@ -59,6 +33,8 @@ function StoreLayout() {
       className="storefront flex min-h-screen flex-col"
       style={{ fontFamily: font.family }}
     >
+      <StorefrontRealtimeSync />
+
       <StoreIntro
         url={settings?.["intro_video_url"]}
         enabled={settings?.["intro_video_enabled"]}
@@ -92,63 +68,8 @@ function StoreLayout() {
               </SheetHeader>
 
               <nav aria-label="Main navigation" className="flex flex-col">
-                <div className="border-b">
-                  <div className="flex items-center">
-                    <SheetClose asChild>
-                      <Link
-                        to="/shop"
-                        className="flex-1 py-3 text-sm hover:underline"
-                      >
-                        Shop
-                      </Link>
-                    </SheetClose>
-
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={
-                        shopExpanded
-                          ? "Close Shop categories"
-                          : "Open Shop categories"
-                      }
-                      aria-expanded={shopExpanded}
-                      onClick={() =>
-                        setShopExpanded((open) => !open)
-                      }
-                    >
-                      <ChevronDown
-                        className={`h-4 w-4 transition-transform ${
-                          shopExpanded ? "rotate-180" : ""
-                        }`}
-                      />
-                    </Button>
-                  </div>
-
-                  {shopExpanded && (
-                    <div className="flex flex-col pb-3 pl-4">
-                      {categories.map((category) => (
-                        <SheetClose asChild key={category.id}>
-                          <Link
-                            to="/shop"
-                            search={{ category: category.slug }}
-                            className="py-2 text-sm text-muted-foreground hover:text-foreground hover:underline"
-                          >
-                            {category.name}
-                          </Link>
-                        </SheetClose>
-                      ))}
-
-                      {categories.length === 0 && (
-                        <p className="py-2 text-xs text-muted-foreground">
-                          No categories added yet.
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-
                 {([
+                  ["/shop", "Shop"],
                   ["/style", "STYLE"],
                   ["/collections", "Collections"],
                   ["/about", "About"],
@@ -253,4 +174,3 @@ function StoreLayout() {
     </div>
   );
 }
-
