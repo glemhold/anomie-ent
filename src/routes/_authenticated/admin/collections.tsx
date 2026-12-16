@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -42,7 +42,7 @@ function Collections() {
   const [editing, setEditing] = useState<Collection | null>(null);
   const [open, setOpen] = useState(false);
 
-  const { data } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: ["admin-collections"],
     queryFn: async () => {
       const [collections, products, links] = await Promise.all([
@@ -82,8 +82,7 @@ function Collections() {
       !confirm(
         `Delete ${collection.name}? Products will not be deleted.`
       )
-    )
-      return;
+    ) return;
 
     const { error } = await supabase
       .from("collections")
@@ -114,6 +113,16 @@ function Collections() {
         </Button>
       </div>
 
+      {isLoading && (
+        <p className="mt-6 text-sm">Loading collections...</p>
+      )}
+
+      {error && (
+        <p className="mt-6 text-sm text-destructive">
+          Could not load collections: {error.message}
+        </p>
+      )}
+
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {data?.collections.map((collection) => (
           <div
@@ -137,22 +146,20 @@ function Collections() {
                 {collection.published ? "Published" : "Draft"} ·{" "}
                 {
                   data.links.filter(
-                    (link) =>
-                      link.collection_id === collection.id
+                    (link) => link.collection_id === collection.id
                   ).length
                 }{" "}
                 products
               </p>
 
-              <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                <span>
+              <div className="mt-3 space-y-1 text-xs">
+                <p>
                   Homepage:{" "}
                   {collection.show_on_homepage ? "On" : "Off"}
-                </span>
-                <span>·</span>
-                <span>
+                </p>
+                <p>
                   Shop: {collection.show_in_shop ? "On" : "Off"}
-                </span>
+                </p>
               </div>
 
               <div className="mt-3 flex gap-2">
@@ -182,11 +189,11 @@ function Collections() {
         ))}
       </div>
 
-      {data && !data.collections.length ? (
+      {data && !data.collections.length && (
         <p className="mt-8 text-sm text-muted-foreground">
           No collections yet.
         </p>
-      ) : null}
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
@@ -199,15 +206,14 @@ function Collections() {
             </DialogDescription>
           </DialogHeader>
 
-          {open && data ? (
+          {open && data && (
             <CollectionEditor
               key={editing?.id ?? "new"}
               collection={editing}
               products={data.products}
               productIds={data.links
                 .filter(
-                  (link) =>
-                    link.collection_id === editing?.id
+                  (link) => link.collection_id === editing?.id
                 )
                 .map((link) => link.product_id)}
               onSaved={() => {
@@ -215,7 +221,7 @@ function Collections() {
                 void refresh();
               }}
             />
-          ) : null}
+          )}
         </DialogContent>
       </Dialog>
     </div>
@@ -247,6 +253,7 @@ function CollectionEditor({
   const [banner, setBanner] = useState(
     collection?.banner_url ?? ""
   );
+
   const [published, setPublished] = useState(
     collection?.published ?? false
   );
@@ -256,6 +263,7 @@ function CollectionEditor({
   const [showInShop, setShowInShop] = useState(
     collection?.show_in_shop ?? true
   );
+
   const [position, setPosition] = useState(
     collection?.position ?? 0
   );
@@ -274,14 +282,20 @@ function CollectionEditor({
     setIds(next);
   }
 
-  async function save(event: React.FormEvent) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (!name.trim()) {
+      toast.error("Collection name is required.");
+      return;
+    }
+
     setSaving(true);
 
     try {
       const id = collection?.id ?? crypto.randomUUID();
 
-      const result = await supabase
+      const { error: collectionError } = await supabase
         .from("collections")
         .upsert({
           id,
@@ -297,36 +311,36 @@ function CollectionEditor({
           position,
         });
 
-      if (result.error) throw result.error;
+      if (collectionError) throw collectionError;
 
-      const remove = await supabase
+      const { error: deleteError } = await supabase
         .from("product_collections")
         .delete()
         .eq("collection_id", id);
 
-      if (remove.error) throw remove.error;
+      if (deleteError) throw deleteError;
 
-      if (ids.length) {
-        const result = await supabase
+      if (ids.length > 0) {
+        const { error: insertError } = await supabase
           .from("product_collections")
           .insert(
-            ids.map((product_id, position) => ({
+            ids.map((product_id, index) => ({
               product_id,
               collection_id: id,
-              position,
+              position: index,
             }))
           );
 
-        if (result.error) throw result.error;
+        if (insertError) throw insertError;
       }
 
-      toast.success("Collection saved");
+      toast.success("Collection saved successfully.");
       onSaved();
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
-          : "Could not save collection"
+          : "Could not save collection."
       );
     } finally {
       setSaving(false);
@@ -334,7 +348,7 @@ function CollectionEditor({
   }
 
   return (
-    <form onSubmit={save} className="space-y-4">
+    <form onSubmit={save} className="space-y-5">
       <Field label="Name">
         <Input
           required
@@ -364,6 +378,61 @@ function CollectionEditor({
           onChange={(e) => setRelease(e.target.value)}
         />
       </Field>
+
+      {/* COLLECTION VISIBILITY SETTINGS */}
+      <section className="space-y-4 rounded-md border p-4">
+        <div>
+          <h3 className="font-semibold">Collection visibility</h3>
+          <p className="text-sm text-muted-foreground">
+            Choose where this collection appears on your store.
+          </p>
+        </div>
+
+        <label className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-1 h-5 w-5 accent-black"
+            checked={published}
+            onChange={(e) => setPublished(e.target.checked)}
+          />
+          <span>
+            <span className="block font-medium">Published</span>
+            <span className="text-sm text-muted-foreground">
+              Allow visitors to open this collection's page.
+            </span>
+          </span>
+        </label>
+
+        <label className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-1 h-5 w-5 accent-black"
+            checked={showHomepage}
+            onChange={(e) => setShowHomepage(e.target.checked)}
+          />
+          <span>
+            <span className="block font-medium">Show on Homepage</span>
+            <span className="text-sm text-muted-foreground">
+              Display this collection on the homepage.
+            </span>
+          </span>
+        </label>
+
+        <label className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-1 h-5 w-5 accent-black"
+            checked={showInShop}
+            onChange={(e) => setShowInShop(e.target.checked)}
+          />
+          <span>
+            <span className="block font-medium">Show in Shop</span>
+            <span className="text-sm text-muted-foreground">
+              Display this collection in the Shop filters.
+            </span>
+          </span>
+        </label>
+      </section>
 
       <div className="grid gap-4 sm:grid-cols-2">
         {[
@@ -404,37 +473,6 @@ function CollectionEditor({
         ))}
       </div>
 
-      <div className="space-y-3 border-y py-4">
-        <h3 className="font-medium">Collection visibility</h3>
-
-        <label className="flex items-center gap-3 text-sm">
-          <input
-            type="checkbox"
-            checked={published}
-            onChange={(e) => setPublished(e.target.checked)}
-          />
-          Published — allow visitors to open the collection page
-        </label>
-
-        <label className="flex items-center gap-3 text-sm">
-          <input
-            type="checkbox"
-            checked={showHomepage}
-            onChange={(e) => setShowHomepage(e.target.checked)}
-          />
-          Show on Homepage
-        </label>
-
-        <label className="flex items-center gap-3 text-sm">
-          <input
-            type="checkbox"
-            checked={showInShop}
-            onChange={(e) => setShowInShop(e.target.checked)}
-          />
-          Show in Shop filters
-        </label>
-      </div>
-
       <Field label="Collection order">
         <Input
           type="number"
@@ -444,7 +482,7 @@ function CollectionEditor({
       </Field>
 
       <section className="border-t pt-4">
-        <h3 className="mb-3">Products</h3>
+        <h3 className="mb-3 font-medium">Products</h3>
 
         <div className="max-h-40 space-y-2 overflow-y-auto">
           {products.map((product) => (
@@ -459,9 +497,7 @@ function CollectionEditor({
                   setIds((current) =>
                     e.target.checked
                       ? [...current, product.id]
-                      : current.filter(
-                          (id) => id !== product.id
-                        )
+                      : current.filter((id) => id !== product.id)
                   )
                 }
               />
@@ -514,8 +550,9 @@ function CollectionEditor({
         disabled={saving}
         className="w-full"
       >
-        {saving ? "Saving…" : "Save collection"}
+        {saving ? "Saving..." : "Save collection"}
       </Button>
     </form>
   );
 }
+
