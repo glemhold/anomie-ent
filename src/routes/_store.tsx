@@ -1,5 +1,6 @@
 
 
+
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { Instagram, Menu, ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart";
@@ -18,6 +19,7 @@ import {
 import { storefrontFont } from "@/lib/store-design";
 import { StoreAudioPlayer } from "@/components/store/store-media";
 import { StoreIntro } from "@/components/store/store-intro";
+import { StorefrontRealtimeSync } from "@/lib/store-realtime";
 
 export const Route = createFileRoute("/_store")({
   component: StoreLayout,
@@ -34,6 +36,8 @@ function StoreLayout() {
       className="storefront flex min-h-screen flex-col"
       style={{ fontFamily: font.family }}
     >
+      <StorefrontRealtimeSync />
+
       <StoreIntro
         url={settings?.["intro_video_url"]}
         enabled={settings?.["intro_video_enabled"]}
