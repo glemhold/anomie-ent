@@ -1,5 +1,6 @@
 
 
+
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -33,7 +34,13 @@ export const Route = createFileRoute("/_store/shop")({
 });
 
 function Shop() {
-  const { data: products = [], isLoading } = usePublicProducts();
+  const {
+    data: products = [],
+    isLoading,
+    isError,
+    error,
+  } = usePublicProducts();
+
   const { data: settings = {} } = useSettings();
   const { data: collections = [] } = usePublicCollections();
 
@@ -252,6 +259,21 @@ function Shop() {
 
         {isLoading ? (
           <p className="text-sm">Loading…</p>
+        ) : isError ? (
+          <div className="border border-destructive/30 bg-destructive/5 px-4 py-6 text-sm">
+            <p className="font-medium">
+              Products could not be loaded.
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              Please refresh the page. If the problem continues,
+              check the storefront database permissions.
+            </p>
+            {error instanceof Error ? (
+              <p className="mt-2 break-words text-xs text-muted-foreground">
+                {error.message}
+              </p>
+            ) : null}
+          </div>
         ) : filtered.length ? (
           <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3">
             {filtered.map((product) => (
