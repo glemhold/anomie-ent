@@ -1,6 +1,7 @@
 
 
 
+
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -37,6 +38,12 @@ type ProductCategoryAssignment = {
 };
 
 export const Route = createFileRoute("/_store/shop")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    category:
+      typeof search.category === "string"
+        ? search.category
+        : undefined,
+  }),
   head: () =>
     pageHead(
       "Shop All — ANOMIE",
@@ -49,6 +56,17 @@ function Shop() {
   const { data: products = [], isLoading } = usePublicProducts();
   const { data: settings = {} } = useSettings();
   const { data: collections = [] } = usePublicCollections();
+  const searchParams = Route.useSearch();
+
+  const [search, setSearch] = useState("");
+  const [size, setSize] = useState("all");
+  const [color, setColor] = useState("all");
+  const [availability, setAvailability] = useState("all");
+  const [price, setPrice] = useState("all");
+  const [collectionCategory, setCollectionCategory] = useState("all");
+  const [filterCategory, setFilterCategory] = useState(
+    searchParams.category ?? "all"
+  );
 
   const { data: collectionLinks = [] } = useQuery({
     queryKey: ["shop-collection-links"],
@@ -89,14 +107,6 @@ function Shop() {
     },
   });
 
-  const [search, setSearch] = useState("");
-  const [size, setSize] = useState("all");
-  const [color, setColor] = useState("all");
-  const [availability, setAvailability] = useState("all");
-  const [price, setPrice] = useState("all");
-  const [filterCategory, setFilterCategory] = useState("all");
-  const [collectionCategory, setCollectionCategory] = useState("all");
-
   const sizes = useMemo(
     () =>
       [
@@ -129,11 +139,14 @@ function Shop() {
     [products]
   );
 
+  const selectedFilterCategory = filterCategories.find(
+    (item) => item.slug === filterCategory
+  );
+
   const filtered = products.filter((product) => {
-    const matchesSearch =
-      `${product.name} ${product.description} ${product.tags.join(" ")}`
-        .toLowerCase()
-        .includes(search.toLowerCase());
+    const matchesSearch = `${product.name} ${product.description} ${product.tags.join(" ")}`
+      .toLowerCase()
+      .includes(search.toLowerCase());
 
     const matchesSize =
       size === "all" ||
@@ -171,13 +184,14 @@ function Shop() {
           link.collection_id === collectionCategory
       );
 
-    const matchesFilterCategory =
+    const matchesProductCategory =
       filterCategory === "all" ||
-      productCategoryAssignments.some(
-        (assignment) =>
-          assignment.product_id === product.id &&
-          assignment.category_id === filterCategory
-      );
+      (!!selectedFilterCategory &&
+        productCategoryAssignments.some(
+          (assignment) =>
+            assignment.product_id === product.id &&
+            assignment.category_id === selectedFilterCategory.id
+        ));
 
     return (
       matchesSearch &&
@@ -186,7 +200,7 @@ function Shop() {
       matchesAvailability &&
       matchesPrice &&
       matchesCollection &&
-      matchesFilterCategory
+      matchesProductCategory
     );
   });
 
@@ -204,43 +218,6 @@ function Shop() {
 
       <div className="mx-auto max-w-6xl px-4 py-8">
         <h1 className="text-2xl">Shop all</h1>
-
-        {filterCategories.length > 0 && (
-          <div className="my-5 border-b pb-5">
-            <p className="mb-3 text-xs uppercase tracking-wider text-muted-foreground">
-              Shop by category
-            </p>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setFilterCategory("all")}
-                className={`border px-4 py-2 text-xs transition ${
-                  filterCategory === "all"
-                    ? "bg-foreground text-background"
-                    : "bg-background hover:bg-muted"
-                }`}
-              >
-                All
-              </button>
-
-              {filterCategories.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setFilterCategory(item.id)}
-                  className={`border px-4 py-2 text-xs transition ${
-                    filterCategory === item.id
-                      ? "bg-foreground text-background"
-                      : "bg-background hover:bg-muted"
-                  }`}
-                >
-                  {item.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
         {shopCollections.length > 0 && (
           <div className="my-5 flex flex-wrap gap-2 border-b pb-5">
@@ -277,7 +254,7 @@ function Shop() {
           <Input
             placeholder="Search products"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(e) => setSearch(e.target.value)}
           />
 
           <Select value={filterCategory} onValueChange={setFilterCategory}>
@@ -287,7 +264,7 @@ function Shop() {
             <SelectContent>
               <SelectItem value="all">All categories</SelectItem>
               {filterCategories.map((item) => (
-                <SelectItem key={item.id} value={item.id}>
+                <SelectItem key={item.id} value={item.slug}>
                   {item.name}
                 </SelectItem>
               ))}
