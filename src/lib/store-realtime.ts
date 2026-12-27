@@ -16,18 +16,24 @@ export function StorefrontRealtimeSync() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
+    let active = true;
+
     const refreshStorefront = () => {
+      if (!active) return;
+
       void queryClient.invalidateQueries({ queryKey: ["settings"] });
       void queryClient.invalidateQueries({ queryKey: ["public-products"] });
       void queryClient.invalidateQueries({ queryKey: ["public-collections"] });
       void queryClient.invalidateQueries({ queryKey: ["product"] });
       void queryClient.invalidateQueries({ queryKey: ["collection-products"] });
+      void queryClient.invalidateQueries({ queryKey: ["shop-collection-links"] });
     };
 
-    let channel = supabase.channel("storefront-live-sync");
+    const channelName = `storefront-live-sync-${crypto.randomUUID()}`;
+    const channel = supabase.channel(channelName);
 
     for (const table of STOREFRONT_TABLES) {
-      channel = channel.on(
+      channel.on(
         "postgres_changes",
         {
           event: "*",
@@ -41,9 +47,11 @@ export function StorefrontRealtimeSync() {
     channel.subscribe();
 
     return () => {
+      active = false;
       void supabase.removeChannel(channel);
     };
   }, [queryClient]);
 
   return null;
 }
+
