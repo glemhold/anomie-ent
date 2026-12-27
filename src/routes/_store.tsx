@@ -1,5 +1,8 @@
+
+import { useState } from "react";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
-import { Instagram, Menu, ShoppingBag } from "lucide-react";
+import { ChevronDown, Instagram, Menu, ShoppingBag } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { useCart } from "@/lib/cart";
 import { useSettings } from "@/lib/store";
 import { Button } from "@/components/ui/button";
@@ -17,6 +20,14 @@ import { storefrontFont } from "@/lib/store-design";
 import { StoreAudioPlayer } from "@/components/store/store-media";
 import { StoreIntro } from "@/components/store/store-intro";
 import { StorefrontRealtimeSync } from "@/lib/store-realtime";
+import { supabase } from "@/integrations/supabase/client";
+
+type FilterCategory = {
+  id: string;
+  name: string;
+  slug: string;
+  position: number;
+};
 
 export const Route = createFileRoute("/_store")({
   component: StoreLayout,
@@ -25,6 +36,22 @@ export const Route = createFileRoute("/_store")({
 function StoreLayout() {
   const { data: settings } = useSettings();
   const { count, setOpen } = useCart();
+  const [shopExpanded, setShopExpanded] = useState(false);
+
+  const { data: categories = [] } = useQuery({
+    queryKey: ["public-product-filter-categories"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("product_filter_categories" as any)
+        .select("id, name, slug, position")
+        .order("position", { ascending: true })
+        .order("name", { ascending: true });
+
+      if (error) throw error;
+      return (data ?? []) as FilterCategory[];
+    },
+  });
+
   const font = storefrontFont(settings ?? {});
   const styleEnabled = settings?.style_page_enabled !== "false";
 
@@ -68,8 +95,49 @@ function StoreLayout() {
               </SheetHeader>
 
               <nav aria-label="Main navigation" className="flex flex-col">
+                <div className="border-b">
+                  <button
+                    type="button"
+                    onClick={() => setShopExpanded((expanded) => !expanded)}
+                    aria-expanded={shopExpanded}
+                    className="flex w-full items-center justify-between py-3 text-left text-sm hover:underline"
+                  >
+                    <span>Shop</span>
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform ${
+                        shopExpanded ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {shopExpanded && (
+                    <div className="mb-3 ml-3 flex flex-col border-l pl-4">
+                      <SheetClose asChild>
+                        <Link
+                          to="/shop"
+                          className="py-2 text-sm text-muted-foreground hover:text-foreground hover:underline"
+                        >
+                          Shop All
+                        </Link>
+                      </SheetClose>
+
+                      {categories.map((category) => (
+                        <SheetClose asChild key={category.id}>
+                          <a
+                            href={`/shop?category=${encodeURIComponent(
+                              category.slug
+                            )}`}
+                            className="py-2 text-sm text-muted-foreground hover:text-foreground hover:underline"
+                          >
+                            {category.name}
+                          </a>
+                        </SheetClose>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 {([
-                  ["/shop", "Shop"],
                   ["/style", "STYLE"],
                   ["/collections", "Collections"],
                   ["/about", "About"],
