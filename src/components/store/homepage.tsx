@@ -35,6 +35,24 @@ export function Homepage({
     design.showBannerCopy &&
     (settings["hero_title"] || settings["hero_subtitle"]);
 
+  // Latest Arrivals: show a configurable number of newest products.
+  // Defaults to 6 and allows a maximum of 24.
+  const latestArrivalsLimit = Math.min(
+    24,
+    Math.max(
+      1,
+      Number.parseInt(settings["latest_arrivals_limit"] || "6", 10) || 6
+    )
+  );
+
+  const latestArrivalsProducts = [...products]
+    .sort((a, b) => {
+      const dateA = new Date(a.created_at || 0).getTime();
+      const dateB = new Date(b.created_at || 0).getTime();
+      return dateB - dateA;
+    })
+    .slice(0, latestArrivalsLimit);
+
   const {
     data: collections = [],
     isLoading: collectionsLoading,
@@ -195,7 +213,7 @@ export function Homepage({
                 { "--catalog-columns": design.columns } as CSSProperties
               }
             >
-              {products.map((product) => (
+              {latestArrivalsProducts.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
             </div>
@@ -284,4 +302,3 @@ export function Homepage({
     </div>
   );
 }
-
