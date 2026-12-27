@@ -12,6 +12,7 @@ const nav = [
   ["/admin/products", "Products"],
   ["/admin/collections", "Collections"],
   ["/admin/product-filters", "Product Filters"],
+  ["/admin/latest-arrivals", "Latest Arrivals"],
   ["/admin/customers", "Customers"],
   ["/admin/inventory", "Inventory"],
   ["/admin/discounts", "Discounts"],
@@ -130,3 +131,4 @@ function AdminLayout() {
     </div>
   );
 }
+
