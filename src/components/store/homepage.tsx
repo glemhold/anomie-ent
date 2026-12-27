@@ -13,6 +13,17 @@ import type { ProductFull } from "@/lib/store";
 import { usePublicCollections } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
 
+function parseProductIds(value?: string): string[] {
+  try {
+    const parsed = JSON.parse(value || "[]");
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 export function Homepage({
   settings = {},
   products = [],
@@ -35,7 +46,7 @@ export function Homepage({
     design.showBannerCopy &&
     (settings["hero_title"] || settings["hero_subtitle"]);
 
-  // Latest Arrivals: show a configurable number of newest products.
+  // Latest Arrivals display limit.
   // Defaults to 6 and allows a maximum of 24.
   const latestArrivalsLimit = Math.min(
     24,
@@ -45,13 +56,47 @@ export function Homepage({
     )
   );
 
-  const latestArrivalsProducts = [...products]
+  // Owner-selected products receive priority.
+  const manuallyIncludedIds = parseProductIds(
+    settings["latest_arrivals_included_ids"]
+  );
+
+  // Excluded products are never automatically selected.
+  const excludedIds = new Set(
+    parseProductIds(settings["latest_arrivals_excluded_ids"])
+  );
+
+  // Only published products passed into this component are eligible.
+  const productsById = new Map(
+    products.map((product) => [product.id, product])
+  );
+
+  // Keep the owner's manual selection order and avoid duplicates.
+  const manualProducts = manuallyIncludedIds
+    .map((id) => productsById.get(id))
+    .filter((product): product is ProductFull => Boolean(product))
+    .slice(0, latestArrivalsLimit);
+
+  const manualIds = new Set(manualProducts.map((product) => product.id));
+
+  // Fill remaining spaces with newest eligible published products.
+  const automaticProducts = [...products]
+    .filter(
+      (product) =>
+        !manualIds.has(product.id) &&
+        !excludedIds.has(product.id)
+    )
     .sort((a, b) => {
       const dateA = new Date(a.created_at || 0).getTime();
       const dateB = new Date(b.created_at || 0).getTime();
       return dateB - dateA;
     })
-    .slice(0, latestArrivalsLimit);
+    .slice(0, Math.max(0, latestArrivalsLimit - manualProducts.length));
+
+  const latestArrivalsProducts = [
+    ...manualProducts,
+    ...automaticProducts,
+  ];
 
   const {
     data: collections = [],
