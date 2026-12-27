@@ -1,4 +1,5 @@
 
+
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -16,11 +17,22 @@ import {
   effectivePrice,
   isSoldOut,
   usePublicProducts,
-  usePublicCollections,
   useSettings,
 } from "@/lib/store";
 import { StoreVideo } from "@/components/store/store-media";
 import { supabase } from "@/integrations/supabase/client";
+
+type FilterCategory = {
+  id: string;
+  name: string;
+  slug: string;
+  position: number;
+};
+
+type ProductCategoryAssignment = {
+  product_id: string;
+  category_id: string;
+};
 
 export const Route = createFileRoute("/_store/shop")({
   head: () =>
@@ -40,17 +52,33 @@ function Shop() {
   } = usePublicProducts();
 
   const { data: settings = {} } = useSettings();
-  const { data: collections = [] } = usePublicCollections();
 
-  const { data: collectionLinks = [] } = useQuery({
-    queryKey: ["shop-collection-links"],
+  const { data: categories = [], error: categoriesError } = useQuery({
+    queryKey: ["public-product-filter-categories"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("product_collections")
-        .select("product_id, collection_id");
+        .from("product_filter_categories" as any)
+        .select("id, name, slug, position")
+        .order("position", { ascending: true })
+        .order("name", { ascending: true });
 
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []) as FilterCategory[];
+    },
+  });
+
+  const {
+    data: assignments = [],
+    error: assignmentsError,
+  } = useQuery({
+    queryKey: ["public-product-filter-assignments"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("product_filter_assignments" as any)
+        .select("product_id, category_id");
+
+      if (error) throw error;
+      return (data ?? []) as ProductCategoryAssignment[];
     },
   });
 
@@ -59,7 +87,15 @@ function Shop() {
   const [color, setColor] = useState("all");
   const [availability, setAvailability] = useState("all");
   const [price, setPrice] = useState("all");
-  const [category, setCategory] = useState("all");
+
+  const categorySlug =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("category") ?? "all"
+      : "all";
+
+  const selectedCategory = categories.find(
+    (category) => category.slug === categorySlug
+  );
 
   const sizes = useMemo(
     () =>
@@ -94,9 +130,10 @@ function Shop() {
   );
 
   const filtered = products.filter((product) => {
-    const matchesSearch = `${product.name} ${product.description} ${product.tags.join(" ")}`
-      .toLowerCase()
-      .includes(search.toLowerCase());
+    const matchesSearch =
+      `${product.name} ${product.description} ${product.tags.join(" ")}`
+        .toLowerCase()
+        .includes(search.toLowerCase());
 
     const matchesSize =
       size === "all" ||
@@ -127,11 +164,11 @@ function Shop() {
           : value > 100);
 
     const matchesCategory =
-      category === "all" ||
-      collectionLinks.some(
-        (link) =>
-          link.product_id === product.id &&
-          link.collection_id === category
+      !selectedCategory ||
+      assignments.some(
+        (assignment) =>
+          assignment.product_id === product.id &&
+          assignment.category_id === selectedCategory.id
       );
 
     return (
@@ -144,10 +181,6 @@ function Shop() {
     );
   });
 
-  const shopCollections = collections.filter(
-    (collection) => collection.show_in_shop
-  );
-
   return (
     <>
       <StoreVideo
@@ -157,37 +190,44 @@ function Shop() {
       />
 
       <div className="mx-auto max-w-6xl px-4 py-8">
-        <h1 className="text-2xl">Shop all</h1>
+        <h1 className="text-2xl">
+          {selectedCategory?.name ?? "Shop all"}
+        </h1>
 
-        {shopCollections.length > 0 && (
+        {categories.length > 0 && (
           <div className="my-5 flex flex-wrap gap-2 border-b pb-5">
-            <button
-              type="button"
-              onClick={() => setCategory("all")}
+            <a
+              href="/shop"
               className={`border px-4 py-2 text-xs transition ${
-                category === "all"
+                categorySlug === "all"
                   ? "bg-foreground text-background"
                   : "bg-background hover:bg-muted"
               }`}
             >
-              All
-            </button>
+              Shop All
+            </a>
 
-            {shopCollections.map((collection) => (
-              <button
-                key={collection.id}
-                type="button"
-                onClick={() => setCategory(collection.id)}
+            {categories.map((category) => (
+              <a
+                key={category.id}
+                href={`/shop?category=${encodeURIComponent(category.slug)}`}
                 className={`border px-4 py-2 text-xs transition ${
-                  category === collection.id
+                  categorySlug === category.slug
                     ? "bg-foreground text-background"
                     : "bg-background hover:bg-muted"
                 }`}
               >
-                {collection.name}
-              </button>
+                {category.name}
+              </a>
             ))}
           </div>
+        )}
+
+        {(categoriesError || assignmentsError) && (
+          <p className="my-3 text-xs text-destructive">
+            Category filters could not be loaded. Check the storefront
+            database permissions.
+          </p>
         )}
 
         <div className="my-6 grid gap-3 border-y py-5 sm:grid-cols-2 lg:grid-cols-5">
