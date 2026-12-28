@@ -38,6 +38,15 @@ function StoreLayout() {
   const { count, setOpen } = useCart();
   const [shopExpanded, setShopExpanded] = useState(false);
 
+  const { data: isAdmin = false } = useQuery({
+    queryKey: ["is-admin"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("is_admin");
+      if (error) throw error;
+      return Boolean(data);
+    },
+  });
+
   const { data: categories = [] } = useQuery({
     queryKey: ["public-product-filter-categories"],
     queryFn: async () => {
@@ -156,14 +165,16 @@ function StoreLayout() {
                     </SheetClose>
                   ))}
 
-                <SheetClose asChild>
-                  <Link
-                    to="/admin"
-                    className="border-b py-3 text-sm hover:underline"
-                  >
-                    Owner panel
-                  </Link>
-                </SheetClose>
+                {isAdmin ? (
+                  <SheetClose asChild>
+                    <Link
+                      to="/admin"
+                      className="border-b py-3 text-sm hover:underline"
+                    >
+                      Owner panel
+                    </Link>
+                  </SheetClose>
+                ) : null}
               </nav>
             </SheetContent>
           </Sheet>
@@ -221,9 +232,12 @@ function StoreLayout() {
           <Link to="/policies" className="hover:underline">
             Policies
           </Link>
-          <Link to="/admin" className="hover:underline">
-            Owner panel
-          </Link>
+
+          {isAdmin ? (
+            <Link to="/admin" className="hover:underline">
+              Owner panel
+            </Link>
+          ) : null}
         </nav>
 
         {settings?.instagram_url ? (
@@ -245,4 +259,3 @@ function StoreLayout() {
     </div>
   );
 }
-
