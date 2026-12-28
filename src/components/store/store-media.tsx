@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+
+type RadioTrack = {
+  title: string;
+  artist: string;
+  url: string;
+};
 
 export function StoreVideo({
   url,
@@ -10,7 +17,9 @@ export function StoreVideo({
   activePlacement: string;
 }) {
   const [unavailableUrl, setUnavailableUrl] = useState("");
+
   if (!url || (placement ?? "home") !== activePlacement) return null;
+
   return (
     <section className="mx-auto max-w-6xl px-4 py-8" aria-label="Store video">
       {unavailableUrl === url ? (
@@ -33,29 +42,70 @@ export function StoreVideo({
   );
 }
 
-export function StoreAudioPlayer({ url }: { url: string | undefined }) {
+export function StoreAudioPlayer({
+  url,
+  playlistJson,
+}: {
+  url: string | undefined;
+  playlistJson?: string;
+}) {
   const player = useRef<HTMLAudioElement>(null);
-  const [unavailableUrl, setUnavailableUrl] = useState("");
+
+  const tracks = useMemo<RadioTrack[]>(() => {
+    if (playlistJson) {
+      try {
+        const parsed = JSON.parse(playlistJson);
+
+        if (Array.isArray(parsed)) {
+          const validTracks = parsed.filter(
+            (track): track is RadioTrack =>
+              typeof track?.title === "string" &&
+              typeof track?.artist === "string" &&
+              typeof track?.url === "string" &&
+              track.url.startsWith("https://"),
+          );
+
+          if (validTracks.length > 0) return validTracks;
+        }
+      } catch {
+        // Fall back to the original audio URL.
+      }
+    }
+
+    return url
+      ? [{ title: "ANOMIE RADIO", artist: "ANOMIE_ENT", url }]
+      : [];
+  }, [playlistJson, url]);
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+
+  const currentTrack = tracks[currentIndex] ?? tracks[0];
 
   useEffect(() => {
-    setAutoplayBlocked(false);
+    setCurrentIndex(0);
+    setUnavailable(false);
+  }, [playlistJson, url]);
+
+  useEffect(() => {
     const audio = player.current;
-    if (!url || !audio) return;
+
+    if (!audio || !currentTrack || unavailable) return;
 
     let active = true;
+
     audio.play().then(
       () => {
-        if (active) setAutoplayBlocked(false);
+        if (active) {
+          setIsPlaying(true);
+          setAutoplayBlocked(false);
+        }
       },
-      (error: unknown) => {
-        if (
-          active &&
-          typeof error === "object" &&
-          error !== null &&
-          "name" in error &&
-          error.name === "NotAllowedError"
-        ) {
+      () => {
+        if (active) {
+          setIsPlaying(false);
           setAutoplayBlocked(true);
         }
       },
@@ -64,35 +114,141 @@ export function StoreAudioPlayer({ url }: { url: string | undefined }) {
     return () => {
       active = false;
     };
-  }, [url]);
+  }, [currentTrack?.url, unavailable]);
 
-  if (!url) return null;
+  if (!currentTrack) return null;
+
+  const playTrack = async () => {
+    const audio = player.current;
+    if (!audio) return;
+
+    try {
+      await audio.play();
+      setIsPlaying(true);
+      setAutoplayBlocked(false);
+    } catch {
+      setIsPlaying(false);
+      setAutoplayBlocked(true);
+    }
+  };
+
+  const togglePlayback = async () => {
+    const audio = player.current;
+    if (!audio) return;
+
+    if (audio.paused) {
+      await playTrack();
+    } else {
+      audio.pause();
+      setIsPlaying(false);
+    }
+  };
+
+  const nextTrack = () => {
+    if (tracks.length <= 1) return;
+    setUnavailable(false);
+    setCurrentIndex((index) => (index + 1) % tracks.length);
+  };
+
+  const previousTrack = () => {
+    if (tracks.length <= 1) return;
+    setUnavailable(false);
+    setCurrentIndex((index) => (index - 1 + tracks.length) % tracks.length);
+  };
+
+  const handleEnded = () => {
+    if (tracks.length > 1) {
+      nextTrack();
+    } else {
+      setIsPlaying(false);
+    }
+  };
+
   return (
-    <section className="mx-auto max-w-6xl px-4 py-5" aria-label="Store music">
-      <p className="mb-2 text-xs uppercase tracking-wider">ANOMIE audio</p>
-      {autoplayBlocked && (
-        <p role="status" className="mb-2 text-xs text-muted-foreground">
-          Your browser blocked automatic audio. Press play to start the music.
+    <div
+      className="fixed bottom-4 right-4 z-[100] w-[min(340px,calc(100vw-32px))] border border-white/15 bg-black text-white shadow-2xl"
+      aria-label="ANOMIE RADIO player"
+    >
+      <audio
+        ref={player}
+        key={currentTrack.url}
+        src={currentTrack.url}
+        preload="auto"
+        onEnded={handleEnded}
+        onPlay={() => {
+          setIsPlaying(true);
+          setAutoplayBlocked(false);
+        }}
+        onPause={() => setIsPlaying(false)}
+        onError={() => {
+          setUnavailable(true);
+          setIsPlaying(false);
+        }}
+      />
+
+      <div className="flex items-center gap-3 p-3">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center border border-white/20 text-lg">
+          ♫
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/60">
+            ANOMIE_ENT RADIO
+          </p>
+          <p className="truncate text-sm font-semibold">
+            {unavailable ? "Track unavailable" : currentTrack.title}
+          </p>
+          <p className="truncate text-xs text-white/55">
+            {currentTrack.artist}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={previousTrack}
+            disabled={tracks.length <= 1}
+            className="p-2 text-lg disabled:opacity-30"
+            aria-label="Previous track"
+          >
+            ‹
+          </button>
+
+          <button
+            type="button"
+            onClick={togglePlayback}
+            className="flex h-10 w-10 items-center justify-center border border-white/40 text-lg"
+            aria-label={isPlaying ? "Pause radio" : "Play radio"}
+          >
+            {isPlaying ? "Ⅱ" : "▶"}
+          </button>
+
+          <button
+            type="button"
+            onClick={nextTrack}
+            disabled={tracks.length <= 1}
+            className="p-2 text-lg disabled:opacity-30"
+            aria-label="Next track"
+          >
+            ›
+          </button>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between border-t border-white/10 px-3 py-2">
+        <p className="text-[10px] uppercase tracking-wider text-white/45">
+          {autoplayBlocked
+            ? "Press play to start listening"
+            : unavailable
+              ? "Audio unavailable"
+              : isPlaying
+                ? "Now playing"
+                : "Ready to play"}
         </p>
-      )}
-      {unavailableUrl === url ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Audio is currently unavailable.
+        <p className="text-[10px] tabular-nums text-white/45">
+          {currentIndex + 1} / {tracks.length}
         </p>
-      ) : (
-        <audio
-          ref={player}
-          key={url}
-          src={url}
-          controls
-          autoPlay
-          preload="auto"
-          className="w-full"
-          aria-label="ANOMIE music player"
-          onError={() => setUnavailableUrl(url)}
-          onPlay={() => setAutoplayBlocked(false)}
-        />
-      )}
-    </section>
+      </div>
+    </div>
   );
 }
