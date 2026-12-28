@@ -65,7 +65,7 @@ function AdminLayout() {
           <p className="mt-3 text-sm text-muted-foreground">
             {error
               ? "Could not verify access. Please sign out and try again."
-              : "Use Continue with Lovable with the verified owner account, glemalicious@gmail.com. Other accounts cannot edit this store."}
+              : "This account does not have permission to access the Owner Panel."}
           </p>
           <Button className="mt-5" onClick={signOut}>
             Sign out
@@ -131,4 +131,3 @@ function AdminLayout() {
     </div>
   );
 }
-
