@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "@tanstack/react-router";
 
 type RadioTrack = {
   title: string;
@@ -49,6 +50,10 @@ export function StoreAudioPlayer({
   url: string | undefined;
   playlistJson?: string;
 }) {
+  const pathname = useLocation({
+    select: (location) => location.pathname,
+  });
+  const isCheckout = pathname === "/checkout";
   const player = useRef<HTMLAudioElement>(null);
 
   const tracks = useMemo<RadioTrack[]>(() => {
@@ -166,8 +171,13 @@ export function StoreAudioPlayer({
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-[100] w-[min(340px,calc(100vw-32px))] border border-white/15 bg-black text-white shadow-2xl"
+      className={
+        isCheckout
+          ? "sr-only"
+          : "fixed bottom-4 right-4 z-[100] w-[min(340px,calc(100vw-32px))] border border-white/15 bg-black text-white shadow-2xl"
+      }
       aria-label="ANOMIE RADIO player"
+      aria-hidden={isCheckout}
     >
       <audio
         ref={player}
