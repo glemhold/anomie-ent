@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
+import { useCart } from "@/lib/cart";
 
 type RadioTrack = {
   title: string;
@@ -53,7 +54,14 @@ export function StoreAudioPlayer({
   const pathname = useLocation({
     select: (location) => location.pathname,
   });
-  const isCheckout = pathname === "/checkout";
+
+  const { open: isCartOpen } = useCart();
+
+  const isCheckout =
+    pathname.replace(/\/+$/, "") === "/checkout";
+
+  const hidePlayer = isCheckout || isCartOpen;
+
   const player = useRef<HTMLAudioElement>(null);
 
   const tracks = useMemo<RadioTrack[]>(() => {
@@ -170,15 +178,7 @@ export function StoreAudioPlayer({
   };
 
   return (
-    <div
-      className={
-        isCheckout
-          ? "sr-only"
-          : "fixed bottom-4 right-4 z-[100] w-[min(340px,calc(100vw-32px))] border border-white/15 bg-black text-white shadow-2xl"
-      }
-      aria-label="ANOMIE RADIO player"
-      aria-hidden={isCheckout}
-    >
+    <>
       <audio
         ref={player}
         key={currentTrack.url}
@@ -196,69 +196,76 @@ export function StoreAudioPlayer({
         }}
       />
 
-      <div className="flex items-center gap-3 p-3">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center border border-white/20 text-lg">
-          ♫
+      {!hidePlayer && (
+        <div
+          className="fixed bottom-4 right-4 z-[100] w-[min(340px,calc(100vw-32px))] border border-white/15 bg-black text-white shadow-2xl"
+          aria-label="ANOMIE RADIO player"
+        >
+          <div className="flex items-center gap-3 p-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center border border-white/20 text-lg">
+              ♫
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/60">
+                ANOMIE_ENT RADIO
+              </p>
+              <p className="truncate text-sm font-semibold">
+                {unavailable ? "Track unavailable" : currentTrack.title}
+              </p>
+              <p className="truncate text-xs text-white/55">
+                {currentTrack.artist}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={previousTrack}
+                disabled={tracks.length <= 1}
+                className="p-2 text-lg disabled:opacity-30"
+                aria-label="Previous track"
+              >
+                ‹
+              </button>
+
+              <button
+                type="button"
+                onClick={togglePlayback}
+                className="flex h-10 w-10 items-center justify-center border border-white/40 text-lg"
+                aria-label={isPlaying ? "Pause radio" : "Play radio"}
+              >
+                {isPlaying ? "Ⅱ" : "▶"}
+              </button>
+
+              <button
+                type="button"
+                onClick={nextTrack}
+                disabled={tracks.length <= 1}
+                className="p-2 text-lg disabled:opacity-30"
+                aria-label="Next track"
+              >
+                ›
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-white/10 px-3 py-2">
+            <p className="text-[10px] uppercase tracking-wider text-white/45">
+              {autoplayBlocked
+                ? "Press play to start listening"
+                : unavailable
+                  ? "Audio unavailable"
+                  : isPlaying
+                    ? "Now playing"
+                    : "Ready to play"}
+            </p>
+            <p className="text-[10px] tabular-nums text-white/45">
+              {currentIndex + 1} / {tracks.length}
+            </p>
+          </div>
         </div>
-
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/60">
-            ANOMIE_ENT RADIO
-          </p>
-          <p className="truncate text-sm font-semibold">
-            {unavailable ? "Track unavailable" : currentTrack.title}
-          </p>
-          <p className="truncate text-xs text-white/55">
-            {currentTrack.artist}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={previousTrack}
-            disabled={tracks.length <= 1}
-            className="p-2 text-lg disabled:opacity-30"
-            aria-label="Previous track"
-          >
-            ‹
-          </button>
-
-          <button
-            type="button"
-            onClick={togglePlayback}
-            className="flex h-10 w-10 items-center justify-center border border-white/40 text-lg"
-            aria-label={isPlaying ? "Pause radio" : "Play radio"}
-          >
-            {isPlaying ? "Ⅱ" : "▶"}
-          </button>
-
-          <button
-            type="button"
-            onClick={nextTrack}
-            disabled={tracks.length <= 1}
-            className="p-2 text-lg disabled:opacity-30"
-            aria-label="Next track"
-          >
-            ›
-          </button>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between border-t border-white/10 px-3 py-2">
-        <p className="text-[10px] uppercase tracking-wider text-white/45">
-          {autoplayBlocked
-            ? "Press play to start listening"
-            : unavailable
-              ? "Audio unavailable"
-              : isPlaying
-                ? "Now playing"
-                : "Ready to play"}
-        </p>
-        <p className="text-[10px] tabular-nums text-white/45">
-          {currentIndex + 1} / {tracks.length}
-        </p>
-      </div>
-    </div>
+      )}
+    </>
   );
 }
