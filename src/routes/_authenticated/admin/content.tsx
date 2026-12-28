@@ -1,7 +1,20 @@
+
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Image, LayoutGrid, Monitor, Smartphone, Type, Video } from "lucide-react";
+import {
+  Check,
+  Image,
+  LayoutGrid,
+  Monitor,
+  Music,
+  Smartphone,
+  Type,
+  Video,
+  ArrowUp,
+  ArrowDown,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,6 +55,13 @@ const mediaLimits = {
   audio: 20 * 1024 * 1024,
 };
 
+type RadioTrack = {
+  id: string;
+  title: string;
+  artist: string;
+  url: string;
+};
+
 type Section =
   | "banner"
   | "products"
@@ -49,7 +69,28 @@ type Section =
   | "appearance"
   | "payments"
   | "media"
+  | "radio"
   | "settings";
+
+function parseRadioPlaylist(value: string | undefined): RadioTrack[] {
+  if (!value) return [];
+
+  try {
+    const parsed = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+
+    return parsed.filter(
+      (track): track is RadioTrack =>
+        typeof track?.id === "string" &&
+        typeof track?.title === "string" &&
+        typeof track?.artist === "string" &&
+        typeof track?.url === "string" &&
+        track.url.startsWith("https://"),
+    );
+  } catch {
+    return [];
+  }
+}
 
 export const Route = createFileRoute("/_authenticated/admin/content")({
   head: () =>
@@ -85,6 +126,8 @@ function Content() {
   const draftDirty = useRef(false);
   draftDirty.current = dirty;
 
+  const radioTracks = parseRadioPlaylist(form["radio_playlist"]);
+
   useEffect(() => {
     if (settings && !draftDirty.current) {
       setForm(settings);
@@ -106,6 +149,92 @@ function Content() {
     if (!saveNeedsVerification) setSaveError("");
     setForm((current) => ({ ...current, [key]: value }));
   };
+
+  function updateRadioPlaylist(tracks: RadioTrack[]) {
+    update("radio_playlist", JSON.stringify(tracks));
+  }
+
+  function updateRadioTrack(
+    id: string,
+    field: "title" | "artist",
+    value: string,
+  ) {
+    updateRadioPlaylist(
+      radioTracks.map((track) =>
+        track.id === id ? { ...track, [field]: value } : track,
+      ),
+    );
+  }
+
+  function moveRadioTrack(index: number, direction: -1 | 1) {
+    const destination = index + direction;
+    if (destination < 0 || destination >= radioTracks.length) return;
+
+    const reordered = [...radioTracks];
+    [reordered[index], reordered[destination]] = [
+      reordered[destination],
+      reordered[index],
+    ];
+    updateRadioPlaylist(reordered);
+  }
+
+  function removeRadioTrack(id: string) {
+    updateRadioPlaylist(radioTracks.filter((track) => track.id !== id));
+  }
+
+  async function uploadRadioFiles(files: FileList | null) {
+    if (!files?.length) return;
+
+    const selectedFiles = Array.from(files);
+    const supportedTypes = [
+      "audio/mpeg",
+      "audio/wav",
+      "audio/x-wav",
+      "audio/ogg",
+      "audio/webm",
+      "audio/mp4",
+    ];
+
+    for (const file of selectedFiles) {
+      if (!supportedTypes.includes(file.type)) {
+        toast.error(`${file.name} is not a supported audio format`);
+        return;
+      }
+
+      if (file.size > mediaLimits.audio) {
+        toast.error(`${file.name} is larger than 20 MB`);
+        return;
+      }
+    }
+
+    setUploading("audio");
+
+    try {
+      const uploadedTracks: RadioTrack[] = [];
+
+      for (const file of selectedFiles) {
+        const asset = await uploadMedia(file, "store-audio");
+
+        uploadedTracks.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          title: file.name.replace(/\.[^/.]+$/, ""),
+          artist: "ANOMIE_ENT",
+          url: asset.url,
+        });
+      }
+
+      updateRadioPlaylist([...radioTracks, ...uploadedTracks]);
+      toast.success(
+        `${uploadedTracks.length} track${uploadedTracks.length === 1 ? "" : "s"} uploaded. Publish to save the playlist.`,
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not upload radio tracks",
+      );
+    } finally {
+      setUploading(null);
+    }
+  }
 
   async function reloadSavedSettings() {
     const result = await refetchSettings();
@@ -354,6 +483,7 @@ function Content() {
                   ["appearance", "Typography", Type],
                   ["payments", "Payments", Check],
                   ["media", "Video & audio", Video],
+                  ["radio", "ANOMIE RADIO", Music],
                   ["settings", "Contact", Type],
                 ] as const
               ).map(([key, label, Icon]) => (
@@ -837,8 +967,159 @@ function Content() {
                 <p className="text-xs text-muted-foreground">
                   Store audio attempts to autoplay when a customer opens the
                   site. Some browsers block sound until the customer
-                  interacts; visible audio controls remain available. Use
-                  HTTPS URLs and the existing media storage bucket.
+                  interacts; visible audio controls remain available.
+                </p>
+              </>
+            )}
+
+            {section === "radio" && (
+              <>
+                <div>
+                  <h3 className="text-sm font-semibold tracking-wider">
+                    ANOMIE_ENT RADIO
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Build the soundtrack for your storefront. Upload tracks,
+                    edit their details, and arrange the listening order.
+                  </p>
+                </div>
+
+                <div className="border p-3">
+                  <p className="mb-2 text-sm font-medium">
+                    Upload music
+                  </p>
+                  <Field label="Add audio files (MP3, WAV, Ogg, WebM · max 20 MB each)">
+                    <Input
+                      type="file"
+                      accept="audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4"
+                      multiple
+                      disabled={Boolean(uploading)}
+                      onChange={(event) => {
+                        void uploadRadioFiles(event.target.files);
+                        event.currentTarget.value = "";
+                      }}
+                    />
+                  </Field>
+                  {uploading === "audio" && (
+                    <p role="status" className="mt-2 text-xs text-muted-foreground">
+                      Uploading radio tracks…
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium">
+                    Playlist ({radioTracks.length} tracks)
+                  </p>
+                  {radioTracks.length > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => updateRadioPlaylist([])}
+                    >
+                      Clear playlist
+                    </Button>
+                  )}
+                </div>
+
+                {radioTracks.length === 0 ? (
+                  <div className="border border-dashed p-6 text-center">
+                    <Music className="mx-auto mb-2 h-7 w-7 text-muted-foreground" />
+                    <p className="text-sm">Your playlist is empty.</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Upload audio files to start building ANOMIE RADIO.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {radioTracks.map((track, index) => (
+                      <div key={track.id} className="space-y-3 border p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold uppercase tracking-wider">
+                              Track {index + 1}
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {track.title}
+                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1">
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="outline"
+                              aria-label={`Move ${track.title} up`}
+                              disabled={index === 0}
+                              onClick={() => moveRadioTrack(index, -1)}
+                            >
+                              <ArrowUp className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="outline"
+                              aria-label={`Move ${track.title} down`}
+                              disabled={index === radioTracks.length - 1}
+                              onClick={() => moveRadioTrack(index, 1)}
+                            >
+                              <ArrowDown className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="outline"
+                              aria-label={`Remove ${track.title}`}
+                              onClick={() => removeRadioTrack(track.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+
+                        <Field label="Song title">
+                          <Input
+                            value={track.title}
+                            onChange={(event) =>
+                              updateRadioTrack(
+                                track.id,
+                                "title",
+                                event.target.value,
+                              )
+                            }
+                          />
+                        </Field>
+
+                        <Field label="Artist">
+                          <Input
+                            value={track.artist}
+                            onChange={(event) =>
+                              updateRadioTrack(
+                                track.id,
+                                "artist",
+                                event.target.value,
+                              )
+                            }
+                          />
+                        </Field>
+
+                        <audio
+                          src={track.url}
+                          controls
+                          preload="none"
+                          className="w-full"
+                          aria-label={`Preview ${track.title}`}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <p className="text-xs text-muted-foreground">
+                  Changes are drafts until you press Publish changes at the
+                  top of the editor. The storefront plays tracks in the order
+                  shown here and moves to the next track automatically.
                 </p>
               </>
             )}
@@ -975,6 +1256,33 @@ function Content() {
                       Add audio to preview its storefront controls.
                     </p>
                   )}
+                </div>
+              ) : section === "radio" ? (
+                <div className="space-y-3 p-5">
+                  <p className="text-xs uppercase tracking-widest">
+                    ANOMIE_ENT RADIO
+                  </p>
+                  <p className="text-sm">
+                    {radioTracks.length} tracks in your playlist
+                  </p>
+                  {radioTracks.map((track, index) => (
+                    <div
+                      key={track.id}
+                      className="flex items-center gap-3 border-b py-3"
+                    >
+                      <span className="text-xs text-muted-foreground">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {track.title}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {track.artist}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ) : (
                 <Homepage
