@@ -195,7 +195,10 @@ function StoreLayout() {
         <Outlet />
       </main>
 
-      <StoreAudioPlayer url={settings?.["audio_url"]} />
+      <StoreAudioPlayer
+        url={settings?.["audio_url"]}
+        playlistJson={settings?.["radio_playlist"]}
+      />
 
       <footer className="border-t px-4 py-10 text-center text-xs">
         <nav className="mb-6 flex flex-wrap justify-center gap-x-5 gap-y-2">
@@ -242,3 +245,4 @@ function StoreLayout() {
     </div>
   );
 }
+
