@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { useCart } from "@/lib/cart";
@@ -128,12 +129,21 @@ export function StoreAudioPlayer({
     setUnavailable(false);
   }, [playlistJson, url]);
 
-  // Keep playback running during client-side store navigation.
-  // A deliberate Pause choice remains saved for this browser session.
+  // Keep one audio element alive instead of recreating it for every song.
+  // This can make automatic track transitions more reliable in mobile browsers.
   useEffect(() => {
     const audio = player.current;
 
-    if (!audio || !currentTrack || unavailable || userPaused) return;
+    if (!audio || !currentTrack) return;
+
+    if (audio.src !== currentTrack.url) {
+      audio.src = currentTrack.url;
+      audio.load();
+    }
+
+    if (unavailable || userPaused) {
+      return;
+    }
 
     let active = true;
 
@@ -203,7 +213,9 @@ export function StoreAudioPlayer({
     if (tracks.length <= 1) return;
 
     setUnavailable(false);
-    setCurrentIndex((index) => (index - 1 + tracks.length) % tracks.length);
+    setCurrentIndex(
+      (index) => (index - 1 + tracks.length) % tracks.length,
+    );
   };
 
   const handleEnded = () => {
@@ -218,7 +230,6 @@ export function StoreAudioPlayer({
     <>
       <audio
         ref={player}
-        key={currentTrack.url}
         src={currentTrack.url}
         preload="auto"
         onEnded={handleEnded}
