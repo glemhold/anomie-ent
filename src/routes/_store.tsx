@@ -124,6 +124,7 @@ function StoreLayout() {
                       <SheetClose asChild>
                         <Link
                           to="/shop"
+                          search={{ category: "all" }}
                           className="py-2 text-sm text-muted-foreground hover:text-foreground hover:underline"
                         >
                           Shop All
@@ -132,14 +133,13 @@ function StoreLayout() {
 
                       {categories.map((category) => (
                         <SheetClose asChild key={category.id}>
-                          <a
-                            href={`/shop?category=${encodeURIComponent(
-                              category.slug
-                            )}`}
+                          <Link
+                            to="/shop"
+                            search={{ category: category.slug }}
                             className="py-2 text-sm text-muted-foreground hover:text-foreground hover:underline"
                           >
                             {category.name}
-                          </a>
+                          </Link>
                         </SheetClose>
                       ))}
                     </div>
@@ -213,7 +213,7 @@ function StoreLayout() {
 
       <footer className="border-t px-4 py-10 text-center text-xs">
         <nav className="mb-6 flex flex-wrap justify-center gap-x-5 gap-y-2">
-          <Link to="/shop" className="hover:underline">
+          <Link to="/shop" search={{ category: "all" }} className="hover:underline">
             Shop
           </Link>
 
