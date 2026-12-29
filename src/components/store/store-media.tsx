@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { useCart } from "@/lib/cart";
@@ -8,6 +7,32 @@ type RadioTrack = {
   artist: string;
   url: string;
 };
+
+const RADIO_PAUSED_KEY = "anomie-radio-user-paused";
+
+function getSavedPausePreference() {
+  if (typeof window === "undefined") return false;
+
+  try {
+    return window.sessionStorage.getItem(RADIO_PAUSED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function savePausePreference(paused: boolean) {
+  if (typeof window === "undefined") return;
+
+  try {
+    if (paused) {
+      window.sessionStorage.setItem(RADIO_PAUSED_KEY, "true");
+    } else {
+      window.sessionStorage.removeItem(RADIO_PAUSED_KEY);
+    }
+  } catch {
+    // Playback should still work if browser storage is unavailable.
+  }
+}
 
 export function StoreVideo({
   url,
@@ -94,7 +119,7 @@ export function StoreAudioPlayer({
   const [isPlaying, setIsPlaying] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
-  const [userPaused, setUserPaused] = useState(false);
+  const [userPaused, setUserPaused] = useState(getSavedPausePreference);
 
   const currentTrack = tracks[currentIndex] ?? tracks[0];
 
@@ -103,8 +128,8 @@ export function StoreAudioPlayer({
     setUnavailable(false);
   }, [playlistJson, url]);
 
-  // Keep playback running during normal store navigation.
-  // Only an explicit user pause prevents automatic playback.
+  // Keep playback running during client-side store navigation.
+  // A deliberate Pause choice remains saved for this browser session.
   useEffect(() => {
     const audio = player.current;
 
@@ -138,6 +163,7 @@ export function StoreAudioPlayer({
     const audio = player.current;
     if (!audio) return;
 
+    savePausePreference(false);
     setUserPaused(false);
 
     try {
@@ -157,7 +183,8 @@ export function StoreAudioPlayer({
     if (audio.paused) {
       await playTrack();
     } else {
-      // Only a deliberate Pause click sets this preference.
+      // Only a deliberate Pause click saves the paused preference.
+      savePausePreference(true);
       setUserPaused(true);
       audio.pause();
       setIsPlaying(false);
