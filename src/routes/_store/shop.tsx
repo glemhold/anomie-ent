@@ -41,7 +41,7 @@ export const Route = createFileRoute("/_store/shop")({
   head: () =>
     pageHead(
       "Shop All — ANOMIE",
-      "Browse all available ANOMIE clothing. Search and filter by category, size, color, price and availability."
+      "Browse all available ANOMIE clothing. Search and filter by category, size, price and availability."
     ),
   component: Shop,
 });
@@ -89,7 +89,6 @@ function Shop() {
 
   const [search, setSearch] = useState("");
   const [size, setSize] = useState("all");
-  const [color, setColor] = useState("all");
   const [availability, setAvailability] = useState("all");
   const [price, setPrice] = useState("all");
 
@@ -113,22 +112,6 @@ function Shop() {
     [products]
   );
 
-  const colors = useMemo(
-    () =>
-      [
-        ...new Set(
-          products
-            .flatMap((p) =>
-              p.product_variants
-                .filter((v) => v.stock > 0)
-                .map((v) => v.color)
-            )
-            .filter(Boolean)
-        ),
-      ].sort(),
-    [products]
-  );
-
   const filtered = products.filter((product) => {
     const matchesSearch =
       `${product.name} ${product.description} ${product.tags.join(" ")}`
@@ -139,12 +122,6 @@ function Shop() {
       size === "all" ||
       product.product_variants.some(
         (v) => v.size === size && v.stock > 0
-      );
-
-    const matchesColor =
-      color === "all" ||
-      product.product_variants.some(
-        (v) => v.color === color && v.stock > 0
       );
 
     const matchesAvailability =
@@ -174,7 +151,6 @@ function Shop() {
     return (
       matchesSearch &&
       matchesSize &&
-      matchesColor &&
       matchesAvailability &&
       matchesPrice &&
       matchesCategory
@@ -232,7 +208,7 @@ function Shop() {
           </p>
         )}
 
-        <div className="my-6 grid gap-3 border-y py-5 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="my-6 grid gap-3 border-y py-5 sm:grid-cols-2 lg:grid-cols-4">
           <Input
             className="lg:col-span-1"
             placeholder="Search products"
@@ -247,20 +223,6 @@ function Shop() {
             <SelectContent>
               <SelectItem value="all">All sizes</SelectItem>
               {sizes.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {value}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select value={color} onValueChange={setColor}>
-            <SelectTrigger>
-              <SelectValue placeholder="Color" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All colors</SelectItem>
-              {colors.map((value) => (
                 <SelectItem key={value} value={value}>
                   {value}
                 </SelectItem>
@@ -329,3 +291,4 @@ function Shop() {
     </>
   );
 }
+
