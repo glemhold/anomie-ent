@@ -1,6 +1,6 @@
 
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ProductCard } from "@/components/store/product-card";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,10 @@ type ProductCategoryAssignment = {
 };
 
 export const Route = createFileRoute("/_store/shop")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    category:
+      typeof search.category === "string" ? search.category : "all",
+  }),
   head: () =>
     pageHead(
       "Shop All — ANOMIE",
@@ -51,6 +55,8 @@ function Shop() {
   } = usePublicProducts();
 
   const { data: settings = {} } = useSettings();
+
+  const { category: categorySlug } = Route.useSearch();
 
   const { data: categories = [], error: categoriesError } = useQuery({
     queryKey: ["public-product-filter-categories"],
@@ -86,11 +92,6 @@ function Shop() {
   const [color, setColor] = useState("all");
   const [availability, setAvailability] = useState("all");
   const [price, setPrice] = useState("all");
-
-  const categorySlug =
-    typeof window !== "undefined"
-      ? new URLSearchParams(window.location.search).get("category") ?? "all"
-      : "all";
 
   const selectedCategory = categories.find(
     (category) => category.slug === categorySlug
@@ -195,8 +196,9 @@ function Shop() {
 
         {categories.length > 0 && (
           <div className="my-5 flex flex-wrap gap-2 border-b pb-5">
-            <a
-              href="/shop"
+            <Link
+              to="/shop"
+              search={{ category: "all" }}
               className={`border px-4 py-2 text-xs transition ${
                 categorySlug === "all"
                   ? "bg-foreground text-background"
@@ -204,12 +206,13 @@ function Shop() {
               }`}
             >
               Shop All
-            </a>
+            </Link>
 
             {categories.map((category) => (
-              <a
+              <Link
                 key={category.id}
-                href={`/shop?category=${encodeURIComponent(category.slug)}`}
+                to="/shop"
+                search={{ category: category.slug }}
                 className={`border px-4 py-2 text-xs transition ${
                   categorySlug === category.slug
                     ? "bg-foreground text-background"
@@ -217,7 +220,7 @@ function Shop() {
                 }`}
               >
                 {category.name}
-              </a>
+              </Link>
             ))}
           </div>
         )}
