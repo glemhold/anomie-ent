@@ -1,4 +1,5 @@
 
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { useCart } from "@/lib/cart";
@@ -8,6 +9,18 @@ type RadioTrack = {
   artist: string;
   url: string;
 };
+
+const RADIO_PAUSED_KEY = "anomie-radio-user-paused";
+
+function getSavedPausePreference() {
+  if (typeof window === "undefined") return false;
+
+  try {
+    return window.localStorage.getItem(RADIO_PAUSED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
 
 export function StoreVideo({
   url,
@@ -94,18 +107,35 @@ export function StoreAudioPlayer({
   const [isPlaying, setIsPlaying] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [userPaused, setUserPaused] = useState(getSavedPausePreference);
 
   const currentTrack = tracks[currentIndex] ?? tracks[0];
+
+  // Keep the pause preference synchronized across browser tabs.
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === RADIO_PAUSED_KEY) {
+        setUserPaused(event.newValue === "true");
+      }
+    };
+
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
 
   useEffect(() => {
     setCurrentIndex(0);
     setUnavailable(false);
   }, [playlistJson, url]);
 
+  // Only autoplay when the user has not explicitly paused the radio.
   useEffect(() => {
     const audio = player.current;
 
-    if (!audio || !currentTrack || unavailable) return;
+    if (!audio || !currentTrack || unavailable || userPaused) return;
 
     let active = true;
 
@@ -127,13 +157,22 @@ export function StoreAudioPlayer({
     return () => {
       active = false;
     };
-  }, [currentTrack?.url, unavailable]);
+  }, [currentTrack?.url, unavailable, userPaused]);
 
   if (!currentTrack) return null;
 
   const playTrack = async () => {
     const audio = player.current;
     if (!audio) return;
+
+    // A deliberate Play action removes the saved pause preference.
+    setUserPaused(false);
+
+    try {
+      window.localStorage.removeItem(RADIO_PAUSED_KEY);
+    } catch {
+      // Playback can still work if storage is unavailable.
+    }
 
     try {
       await audio.play();
@@ -152,19 +191,31 @@ export function StoreAudioPlayer({
     if (audio.paused) {
       await playTrack();
     } else {
+      // Save the user's explicit pause choice.
+      setUserPaused(true);
+
+      try {
+        window.localStorage.setItem(RADIO_PAUSED_KEY, "true");
+      } catch {
+        // The current component still respects the pause in memory.
+      }
+
       audio.pause();
       setIsPlaying(false);
+      setAutoplayBlocked(false);
     }
   };
 
   const nextTrack = () => {
     if (tracks.length <= 1) return;
+
     setUnavailable(false);
     setCurrentIndex((index) => (index + 1) % tracks.length);
   };
 
   const previousTrack = () => {
     if (tracks.length <= 1) return;
+
     setUnavailable(false);
     setCurrentIndex((index) => (index - 1 + tracks.length) % tracks.length);
   };
@@ -252,13 +303,15 @@ export function StoreAudioPlayer({
 
           <div className="flex items-center justify-between border-t border-white/10 px-3 py-2">
             <p className="text-[10px] uppercase tracking-wider text-white/45">
-              {autoplayBlocked
-                ? "Press play to start listening"
-                : unavailable
-                  ? "Audio unavailable"
-                  : isPlaying
-                    ? "Now playing"
-                    : "Ready to play"}
+              {userPaused
+                ? "Radio paused"
+                : autoplayBlocked
+                  ? "Press play to start listening"
+                  : unavailable
+                    ? "Audio unavailable"
+                    : isPlaying
+                      ? "Now playing"
+                      : "Ready to play"}
             </p>
             <p className="text-[10px] tabular-nums text-white/45">
               {currentIndex + 1} / {tracks.length}
