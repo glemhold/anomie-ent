@@ -1,5 +1,4 @@
 
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { useCart } from "@/lib/cart";
@@ -9,18 +8,6 @@ type RadioTrack = {
   artist: string;
   url: string;
 };
-
-const RADIO_PAUSED_KEY = "anomie-radio-user-paused";
-
-function getSavedPausePreference() {
-  if (typeof window === "undefined") return false;
-
-  try {
-    return window.localStorage.getItem(RADIO_PAUSED_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
 
 export function StoreVideo({
   url,
@@ -107,31 +94,17 @@ export function StoreAudioPlayer({
   const [isPlaying, setIsPlaying] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
-  const [userPaused, setUserPaused] = useState(getSavedPausePreference);
+  const [userPaused, setUserPaused] = useState(false);
 
   const currentTrack = tracks[currentIndex] ?? tracks[0];
-
-  // Keep the pause preference synchronized across browser tabs.
-  useEffect(() => {
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === RADIO_PAUSED_KEY) {
-        setUserPaused(event.newValue === "true");
-      }
-    };
-
-    window.addEventListener("storage", handleStorage);
-
-    return () => {
-      window.removeEventListener("storage", handleStorage);
-    };
-  }, []);
 
   useEffect(() => {
     setCurrentIndex(0);
     setUnavailable(false);
   }, [playlistJson, url]);
 
-  // Only autoplay when the user has not explicitly paused the radio.
+  // Keep playback running during normal store navigation.
+  // Only an explicit user pause prevents automatic playback.
   useEffect(() => {
     const audio = player.current;
 
@@ -165,14 +138,7 @@ export function StoreAudioPlayer({
     const audio = player.current;
     if (!audio) return;
 
-    // A deliberate Play action removes the saved pause preference.
     setUserPaused(false);
-
-    try {
-      window.localStorage.removeItem(RADIO_PAUSED_KEY);
-    } catch {
-      // Playback can still work if storage is unavailable.
-    }
 
     try {
       await audio.play();
@@ -191,15 +157,8 @@ export function StoreAudioPlayer({
     if (audio.paused) {
       await playTrack();
     } else {
-      // Save the user's explicit pause choice.
+      // Only a deliberate Pause click sets this preference.
       setUserPaused(true);
-
-      try {
-        window.localStorage.setItem(RADIO_PAUSED_KEY, "true");
-      } catch {
-        // The current component still respects the pause in memory.
-      }
-
       audio.pause();
       setIsPlaying(false);
       setAutoplayBlocked(false);
